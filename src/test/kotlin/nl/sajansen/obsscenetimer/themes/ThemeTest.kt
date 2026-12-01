@@ -4,6 +4,11 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.mocks.ThemeMock
 import org.junit.After
 import java.awt.Color
+import java.awt.GraphicsEnvironment
+import javax.swing.JFrame
+import javax.swing.JMenu
+import javax.swing.JMenuBar
+import javax.swing.JMenuItem
 import kotlin.test.*
 
 @Suppress("DEPRECATION")
@@ -107,5 +112,68 @@ class ThemeTest {
         assertNull(Config.timerBackgroundColor)
         assertNull(Config.approachingLimitColor)
         assertNull(Config.exceededLimitColor)
+    }
+
+    @Test
+    fun testApplyMacOsApplicationAppearanceSetsPropertyOnMacOs() {
+        val previous = System.getProperty("apple.awt.application.appearance")
+        try {
+            applyMacOsApplicationAppearance(isDark = true)
+            if (isMacOs()) {
+                assertEquals("NSAppearanceNameDarkAqua", System.getProperty("apple.awt.application.appearance"))
+            }
+
+            applyMacOsApplicationAppearance(isDark = false)
+            if (isMacOs()) {
+                assertEquals("NSAppearanceNameAqua", System.getProperty("apple.awt.application.appearance"))
+            }
+        } finally {
+            if (previous == null) {
+                System.clearProperty("apple.awt.application.appearance")
+            } else {
+                System.setProperty("apple.awt.application.appearance", previous)
+            }
+        }
+    }
+
+    @Test
+    fun testApplyWindowThemeBackgroundThemesWindowRootPaneAndMenuBar() {
+        if (GraphicsEnvironment.isHeadless()) return
+
+        val previousAppearance = System.getProperty("apple.awt.application.appearance")
+        val frame = JFrame()
+        try {
+            val menu = JMenu("Application")
+            val item = JMenuItem("Settings")
+            menu.add(item)
+            val menuBar = JMenuBar().apply { add(menu) }
+            frame.jMenuBar = menuBar
+
+            applyMacOsApplicationAppearance(isDark = true)
+            val darkTheme = DarkTheme()
+            applyWindowThemeBackground(
+                window = frame,
+                backgroundColor = darkTheme.BACKGROUND_COLOR,
+                isDark = true,
+            )
+
+            assertEquals(darkTheme.BACKGROUND_COLOR, frame.background)
+            assertEquals(darkTheme.BACKGROUND_COLOR, frame.rootPane.background)
+            assertEquals("NSAppearanceNameDarkAqua", frame.rootPane.getClientProperty("apple.awt.windowAppearance"))
+            if (isMacOs()) {
+                assertEquals(true, frame.rootPane.getClientProperty("apple.awt.transparentTitleBar"))
+            }
+            assertEquals(darkTheme.BACKGROUND_COLOR, menuBar.background)
+            assertEquals(darkTheme.FONT_COLOR, menuBar.foreground)
+            assertEquals(darkTheme.BACKGROUND_COLOR, item.background)
+            assertEquals(darkTheme.FONT_COLOR, item.foreground)
+        } finally {
+            frame.dispose()
+            if (previousAppearance == null) {
+                System.clearProperty("apple.awt.application.appearance")
+            } else {
+                System.setProperty("apple.awt.application.appearance", previousAppearance)
+            }
+        }
     }
 }

@@ -8,6 +8,7 @@ import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.remotesync.client.TimerClient
 import nl.sajansen.obsscenetimer.remotesync.server.TimerServer
 import nl.sajansen.obsscenetimer.themes.Theme
+import nl.sajansen.obsscenetimer.themes.applyMacOsApplicationAppearance
 import nl.sajansen.obsscenetimer.updater.UpdateChecker
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
@@ -25,6 +26,7 @@ fun main(args: Array<String>) {
     Config.save()
 
     Theme.init()
+    applyMacOsApplicationAppearance(Theme.isDark())
     AppState.refreshAll()
 
     if ("--clear-update-history" in args) {

@@ -5,8 +5,21 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import org.bridj.BridJ
+import org.bridj.Pointer
+import org.bridj.ann.Library
+import org.bridj.jawt.JAWTUtils
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import javax.swing.BorderFactory
+import javax.swing.JMenu
+import javax.swing.JMenuBar
+import javax.swing.JMenuItem
+import javax.swing.JSeparator
 import javax.swing.RootPaneContainer
+import javax.swing.UIManager
 import java.awt.Color as AwtColor
+import java.awt.Component as AwtComponent
 import java.awt.Window as AwtWindow
 
 fun AwtColor.toComposeColor(): Color = Color(red = red, green = green, blue = blue, alpha = alpha)
@@ -26,6 +39,7 @@ data class AppThemeColors(
     val surfaceVariant: Color,
     val textFieldBackground: Color,
     val border: Color,
+    val menuBarBorder: Color,
     val onSurface: Color,
     val mutedText: Color,
     val link: Color,
@@ -52,6 +66,7 @@ fun buildAppThemeColors(baseTheme: BaseTheme = Theme.get, isDark: Boolean = Them
         surfaceVariant = baseTheme.BUTTON_BACKGROUND_COLOR.toComposeColor(),
         textFieldBackground = baseTheme.TEXT_FIELD_BACKGROUND_COLOR.toComposeColor(),
         border = baseTheme.BORDER_COLOR.toComposeColor(),
+        menuBarBorder = baseTheme.MENU_BAR_BORDER_COLOR.toComposeColor(),
         onSurface = baseTheme.FONT_COLOR.toComposeColor(),
         mutedText = if (isDark) Color(0xFFA0A0A0) else Color(0xFF666666),
         link = baseTheme.LINK_FONT_COLOR.toComposeColor(),
@@ -137,14 +152,174 @@ fun AppTheme(
     }
 }
 
+internal fun isMacOs(): Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+
+internal fun isWindows(): Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("win")
+
+fun applyMacOsApplicationAppearance(isDark: Boolean) {
+    if (!isMacOs()) return
+    val appearance = if (isDark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua"
+    System.setProperty("apple.awt.application.appearance", appearance)
+}
+
+@Library("dwmapi")
+internal object WindowsDwmApi {
+    init {
+        BridJ.register(WindowsDwmApi::class.java)
+    }
+
+    @JvmStatic
+    external fun DwmSetWindowAttribute(
+        hwnd: Pointer<*>?,
+        dwAttribute: Int,
+        pvAttribute: Pointer<Int>?,
+        cbAttribute: Int,
+    ): Int
+}
+
+internal object WindowsDwmTheme {
+    private const val DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19
+    private const val DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+    private const val DWMWA_BORDER_COLOR = 34
+    private const val DWMWA_CAPTION_COLOR = 35
+    private const val DWMWA_COLOR_DEFAULT = -1
+
+    fun apply(
+        window: AwtWindow,
+        backgroundColor: AwtColor,
+        borderColor: AwtColor,
+        isDark: Boolean,
+    ) {
+        if (!isWindows() || !window.isDisplayable) return
+
+        try {
+            val hwndVal = JAWTUtils.getNativePeerHandle(window)
+            if (hwndVal == 0L) return
+
+            @Suppress("DEPRECATION")
+            val hwnd = Pointer.pointerToAddress(hwndVal)
+            val valuePtr = Pointer.allocateInt()
+            try {
+                valuePtr.setInt(if (isDark) 1 else 0)
+                val darkResult = WindowsDwmApi.DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_USE_IMMERSIVE_DARK_MODE,
+                    valuePtr,
+                    Int.SIZE_BYTES,
+                )
+                if (darkResult != 0) {
+                    WindowsDwmApi.DwmSetWindowAttribute(
+                        hwnd,
+                        DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+                        valuePtr,
+                        Int.SIZE_BYTES,
+                    )
+                }
+
+                valuePtr.setInt(if (isDark) toColorRef(backgroundColor) else DWMWA_COLOR_DEFAULT)
+                WindowsDwmApi.DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_CAPTION_COLOR,
+                    valuePtr,
+                    Int.SIZE_BYTES,
+                )
+
+                valuePtr.setInt(if (isDark) toColorRef(borderColor) else DWMWA_COLOR_DEFAULT)
+                WindowsDwmApi.DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_BORDER_COLOR,
+                    valuePtr,
+                    Int.SIZE_BYTES,
+                )
+            } finally {
+                valuePtr.release()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun toColorRef(color: AwtColor): Int {
+        return (color.blue shl 16) or (color.green shl 8) or color.red
+    }
+}
+
+private fun applyMenuComponentTheme(
+    component: AwtComponent,
+    backgroundColor: AwtColor,
+    foregroundColor: AwtColor,
+    borderColor: AwtColor,
+) {
+    when (component) {
+        is JMenu -> {
+            component.isOpaque = true
+            component.background = backgroundColor
+            component.foreground = foregroundColor
+            component.popupMenu.background = backgroundColor
+            component.popupMenu.foreground = foregroundColor
+            component.popupMenu.border = BorderFactory.createLineBorder(borderColor)
+            component.popupMenu.components.forEach { child ->
+                applyMenuComponentTheme(child, backgroundColor, foregroundColor, borderColor)
+            }
+        }
+        is JMenuItem -> {
+            component.isOpaque = true
+            component.background = backgroundColor
+            component.foreground = foregroundColor
+        }
+        is JSeparator -> {
+            component.background = backgroundColor
+            component.foreground = borderColor
+        }
+    }
+}
+
+private fun applyMenuBarTheme(
+    menuBar: JMenuBar,
+    backgroundColor: AwtColor,
+    foregroundColor: AwtColor,
+    borderColor: AwtColor,
+    selectionBackgroundColor: AwtColor,
+) {
+    UIManager.put("MenuBar.background", backgroundColor)
+    UIManager.put("MenuBar.foreground", foregroundColor)
+    UIManager.put("MenuBar.borderColor", borderColor)
+    UIManager.put("Menu.background", backgroundColor)
+    UIManager.put("Menu.foreground", foregroundColor)
+    UIManager.put("Menu.selectionBackground", selectionBackgroundColor)
+    UIManager.put("Menu.selectionForeground", foregroundColor)
+    UIManager.put("MenuItem.background", backgroundColor)
+    UIManager.put("MenuItem.foreground", foregroundColor)
+    UIManager.put("MenuItem.selectionBackground", selectionBackgroundColor)
+    UIManager.put("MenuItem.selectionForeground", foregroundColor)
+    UIManager.put("PopupMenu.background", backgroundColor)
+    UIManager.put("PopupMenu.foreground", foregroundColor)
+    UIManager.put("Separator.background", backgroundColor)
+    UIManager.put("Separator.foreground", borderColor)
+
+    menuBar.isOpaque = true
+    menuBar.background = backgroundColor
+    menuBar.foreground = foregroundColor
+    menuBar.border = BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor)
+    for (index in 0 until menuBar.menuCount) {
+        val menu = menuBar.getMenu(index) ?: continue
+        applyMenuComponentTheme(menu, backgroundColor, foregroundColor, borderColor)
+    }
+}
+
 internal fun applyWindowThemeBackground(
     window: AwtWindow,
     backgroundColor: AwtColor,
     isDark: Boolean,
+    foregroundColor: AwtColor = if (isDark) DarkTheme().FONT_COLOR else LightTheme().FONT_COLOR,
+    borderColor: AwtColor = if (isDark) DarkTheme().BORDER_COLOR else LightTheme().BORDER_COLOR,
+    menuBarBorderColor: AwtColor = if (isDark) DarkTheme().MENU_BAR_BORDER_COLOR else LightTheme().MENU_BAR_BORDER_COLOR,
+    selectionBackgroundColor: AwtColor = if (isDark) DarkTheme().LIST_SELECTION_BACKGROUND_COLOR else LightTheme().LIST_SELECTION_BACKGROUND_COLOR,
 ) {
     if (window.background != backgroundColor) {
         window.background = backgroundColor
     }
+    WindowsDwmTheme.apply(window, backgroundColor, borderColor, isDark)
+
     val rootContainer = window as? RootPaneContainer ?: return
     if (rootContainer.contentPane.background != backgroundColor) {
         rootContainer.contentPane.background = backgroundColor
@@ -162,6 +337,22 @@ internal fun applyWindowThemeBackground(
         if (rootPane.getClientProperty("apple.awt.windowAppearance") != appearance) {
             rootPane.putClientProperty("apple.awt.windowAppearance", appearance)
         }
+        if (isMacOs()) {
+            val transparentTitleBar = isDark &&
+                System.getProperty("apple.awt.application.appearance") == "NSAppearanceNameDarkAqua"
+            if (rootPane.getClientProperty("apple.awt.transparentTitleBar") != transparentTitleBar) {
+                rootPane.putClientProperty("apple.awt.transparentTitleBar", transparentTitleBar)
+            }
+        }
+        rootPane.jMenuBar?.let { menuBar ->
+            applyMenuBarTheme(
+                menuBar = menuBar,
+                backgroundColor = backgroundColor,
+                foregroundColor = foregroundColor,
+                borderColor = menuBarBorderColor,
+                selectionBackgroundColor = selectionBackgroundColor,
+            )
+        }
     }
     rootContainer.layeredPane?.let { layeredPane ->
         if (layeredPane.background != backgroundColor) {
@@ -174,10 +365,42 @@ internal fun applyWindowThemeBackground(
 fun SyncWindowThemeBackground(window: AwtWindow) {
     val appColors = LocalAppThemeColors.current
     val awtBackground = appColors.background.toAwtColor()
+    val awtForeground = appColors.onSurface.toAwtColor()
+    val awtBorder = appColors.border.toAwtColor()
+    val awtMenuBarBorder = appColors.menuBarBorder.toAwtColor()
+    val awtSelectionBackground = appColors.selectionBackground.toAwtColor()
     val isDark = appColors.isDark
 
     SideEffect {
-        applyWindowThemeBackground(window, awtBackground, isDark)
+        applyWindowThemeBackground(
+            window = window,
+            backgroundColor = awtBackground,
+            isDark = isDark,
+            foregroundColor = awtForeground,
+            borderColor = awtBorder,
+            menuBarBorderColor = awtMenuBarBorder,
+            selectionBackgroundColor = awtSelectionBackground,
+        )
+    }
+
+    DisposableEffect(window, awtBackground, awtForeground, awtBorder, awtMenuBarBorder, awtSelectionBackground, isDark) {
+        val listener = object : WindowAdapter() {
+            override fun windowOpened(e: WindowEvent) {
+                applyWindowThemeBackground(
+                    window = window,
+                    backgroundColor = awtBackground,
+                    isDark = isDark,
+                    foregroundColor = awtForeground,
+                    borderColor = awtBorder,
+                    menuBarBorderColor = awtMenuBarBorder,
+                    selectionBackgroundColor = awtSelectionBackground,
+                )
+            }
+        }
+        window.addWindowListener(listener)
+        onDispose {
+            window.removeWindowListener(listener)
+        }
     }
 }
 
