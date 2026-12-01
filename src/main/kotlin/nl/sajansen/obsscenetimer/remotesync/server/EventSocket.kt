@@ -1,7 +1,7 @@
 package nl.sajansen.obsscenetimer.remotesync.server
 
 
-import nl.sajansen.obsscenetimer.remotesync.RemoteSyncRefreshableRegister
+import nl.sajansen.obsscenetimer.AppState
 import org.eclipse.jetty.websocket.api.Session
 import org.eclipse.jetty.websocket.api.WebSocketAdapter
 import org.eclipse.jetty.websocket.common.WebSocketSession
@@ -20,7 +20,7 @@ class EventSocket : WebSocketAdapter() {
         ServerStatus.clients[sessionId] = session
 
         logger.info("Currently ${ServerStatus.clients.size} clients connected")
-        RemoteSyncRefreshableRegister.remoteSyncServerConnectionsUpdate()
+        AppState.refreshRemoteSync()
     }
 
     override fun onWebSocketClose(statusCode: Int, reason: String?) {
@@ -30,7 +30,7 @@ class EventSocket : WebSocketAdapter() {
         ServerStatus.clients.remove(sessionId)
 
         logger.info("Currently ${ServerStatus.clients.size} clients connected")
-        RemoteSyncRefreshableRegister.remoteSyncServerConnectionsUpdate()
+        AppState.refreshRemoteSync()
     }
 
     override fun onWebSocketError(cause: Throwable) {

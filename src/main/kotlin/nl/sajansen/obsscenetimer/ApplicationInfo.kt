@@ -1,6 +1,5 @@
 package nl.sajansen.obsscenetimer
 
-import nl.sajansen.obsscenetimer.gui.mainFrame.MainFrame
 import java.util.*
 
 object ApplicationInfo {
@@ -16,7 +15,7 @@ object ApplicationInfo {
     val donationUrl: String
 
     init {
-        properties.load(MainFrame::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/application.properties"))
+        properties.load(ApplicationInfo::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/application.properties"))
         version = properties.getProperty("version")
         artifactId = properties.getProperty("artifactId")
         name = properties.getProperty("name")

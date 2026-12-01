@@ -2,13 +2,12 @@ package nl.sajansen.obsscenetimer.updater
 
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ApplicationInfo
 import nl.sajansen.obsscenetimer.config.Config
-import nl.sajansen.obsscenetimer.gui.updater.UpdatePopup
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
-import java.awt.EventQueue
 import java.net.MalformedURLException
 import java.net.SocketException
 import java.net.UnknownHostException
@@ -53,9 +52,7 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
     }
 
     private fun showNewUpdatePopup() {
-        EventQueue.invokeLater {
-            UpdatePopup.createAndShow(latestVersion!!)
-        }
+        AppState.showUpdatePopup(latestVersion!!)
     }
 
     fun isNewUpdateAvailable(): Boolean {

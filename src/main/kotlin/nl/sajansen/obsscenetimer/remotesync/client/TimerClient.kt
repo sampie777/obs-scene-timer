@@ -1,8 +1,8 @@
 package nl.sajansen.obsscenetimer.remotesync.client
 
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
-import nl.sajansen.obsscenetimer.remotesync.RemoteSyncRefreshableRegister
 import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import org.eclipse.jetty.websocket.api.Session
 import org.eclipse.jetty.websocket.client.ClientUpgradeRequest
@@ -110,7 +110,7 @@ object TimerClient {
 
     private fun updateConnectionState(state: ConnectionState) {
         connectionState = state
-        RemoteSyncRefreshableRegister.remoteSyncClientRefreshConnectionState(state)
+        AppState.refreshRemoteSync()
     }
 
     private fun onConnect() {

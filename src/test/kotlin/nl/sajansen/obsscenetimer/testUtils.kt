@@ -1,7 +1,6 @@
 package nl.sajansen.obsscenetimer
 
 import nl.sajansen.obsscenetimer.config.Config
-import java.awt.EventQueue
 
 fun resetConfig() {
     Config.obsAddress = "ws://localhost:4455"
@@ -12,7 +11,6 @@ fun resetConfig() {
     Config.mainWindowsIsMaximized = false
     Config.mainWindowAlwaysOnTop = false
     Config.remoteSyncServerEnabled = false
-    Config.remoteSyncClientEnabled = false
     Config.autoCalculateSceneLimitsBySources = true
     Config.largeMinLimitForLimitApproaching = 60
     Config.smallMinLimitForLimitApproaching = 20
@@ -20,21 +18,4 @@ fun resetConfig() {
     Config.timerFlashForRemainingTimeLessThan = 10
     Config.timerCountUpFontSize = 80
     Config.timerCountDownFontSize = 100
-}
-
-fun waitForSwing(amount: Int = 2){
-    if (amount <= 0) {
-        return
-    }
-
-    if (EventQueue.isDispatchThread()) {
-        return
-    }
-
-    try {
-        EventQueue.invokeAndWait {  }
-    } catch (_: Throwable) {
-    }
-
-    waitForSwing(amount - 1)
 }

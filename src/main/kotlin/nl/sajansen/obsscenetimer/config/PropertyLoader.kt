@@ -82,7 +82,7 @@ object PropertyLoader {
     fun loadConfig(configClass: Class<*>) {
         try {
             for (field in configClass.declaredFields) {
-                if (field.name == "INSTANCE" || field.name == "logger") {
+                if (field.name == "INSTANCE" || field.name == "logger" || field.isSynthetic || Modifier.isFinal(field.modifiers)) {
                     continue
                 }
 
@@ -115,7 +115,7 @@ object PropertyLoader {
 
         try {
             for (field in configClass.declaredFields) {
-                if (field.name == "INSTANCE" || field.name == "logger") {
+                if (field.name == "INSTANCE" || field.name == "logger" || field.isSynthetic || Modifier.isFinal(field.modifiers)) {
                     continue
                 }
 

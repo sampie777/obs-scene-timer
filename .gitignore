@@ -5,6 +5,8 @@ __pycache__
 *.bak
 *.tmp
 target/
+.gradle/
+build/
 user.properties
 obs-scene-timer.properties
 dependency-reduced-pom.xml

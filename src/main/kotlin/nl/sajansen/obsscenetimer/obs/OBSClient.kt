@@ -5,12 +5,11 @@ import io.obswebsocket.community.client.WebSocketCloseCode
 import io.obswebsocket.community.client.listener.lifecycle.ReasonThrowable
 import io.obswebsocket.community.client.message.event.scenes.CurrentProgramSceneChangedEvent
 import io.obswebsocket.community.client.message.event.scenes.SceneListChangedEvent
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
-import java.awt.EventQueue
 import java.util.*
 
 object OBSClient {
@@ -33,7 +32,7 @@ object OBSClient {
 
         logger.info("Connecting to OBS on: ws://${Config.obsHost}:${Config.obsPort}")
         OBSState.connectionStatus = if (!reconnecting) OBSConnectionStatus.CONNECTING else OBSConnectionStatus.RECONNECTING
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         val obsPassword: String? = Config.obsPassword.ifEmpty { null }
 
@@ -82,7 +81,7 @@ object OBSClient {
         logger.info("Disconnecting with OBS (force stop=$force)")
         isForceStopped = force
         OBSState.connectionStatus = OBSConnectionStatus.CLOSING
-        EventQueue.invokeLater { GUI.refreshOBSStatus() }
+        AppState.refreshOBSStatus()
 
         connectionRetryTimer?.cancel()
         connectionRetryTimer?.purge()
@@ -104,7 +103,7 @@ object OBSClient {
     private fun processFailedConnection(message: String, reconnect: Boolean = true) {
         OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
         OBSState.clientActivityStatus = null
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         if (!reconnecting) {
             Notifications.add(message, "OBS")
@@ -197,7 +196,7 @@ object OBSClient {
             "OBS"
         )
 
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
     }
 
     private fun onDisconnected() {
@@ -207,7 +206,7 @@ object OBSClient {
 
         OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
         OBSState.clientActivityStatus = null
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         Notifications.add("Disconnected from OBS", "OBS")
 
@@ -217,7 +216,7 @@ object OBSClient {
     private fun onConnected() {
         logger.info("Connected to OBS")
         OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         if (reconnecting) {
             Notifications.add("Connection re-established", "OBS", markAsRead = true)

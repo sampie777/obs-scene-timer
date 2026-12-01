@@ -3,10 +3,9 @@ package nl.sajansen.obsscenetimer.obs
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import io.obswebsocket.community.client.model.Scene
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.mocks.GetInputSettingsResponseMock
-import nl.sajansen.obsscenetimer.mocks.GuiComponentMock
 import nl.sajansen.obsscenetimer.mocks.SceneMock
 import nl.sajansen.obsscenetimer.objects.*
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
@@ -24,41 +23,27 @@ class ObsSceneProcessorTest {
         OBSState.currentScene = TScene("")
         OBSState.scenes.clear()
         Notifications.clear()
+        AppState.refreshAll()
     }
 
     @Test
     fun testProcessNewScene() {
-        val panelMock = GuiComponentMock()
-        GUI.register(panelMock)
         OBSSceneTimer.increase()   // 1
-
-        assertFalse(panelMock.refreshScenesCalled)
-        assertFalse(panelMock.switchedScenesCalled)
-        assertFalse(panelMock.refreshTimerCalled)
         assertEquals(1, OBSSceneTimer.getValue())
 
         // When
         ObsSceneProcessor.processNewScene("scene1")
 
-        assertFalse(panelMock.refreshScenesCalled)
-        assertTrue(panelMock.switchedScenesCalled)
-        assertTrue(panelMock.refreshTimerCalled)
         assertEquals("scene1", OBSState.currentScene.name)
+        assertEquals("scene1", AppState.scenesState.value.currentSceneName)
         assertEquals(0, OBSSceneTimer.getValue())
+        assertEquals(0, AppState.timerState.value.elapsedSeconds)
     }
 
     @Test
     fun `test processing OBS scenes for non localhost processes only scene names`() {
         OBSState.clientActivityStatus = OBSClientStatus.LOADING_SCENES
-        val panelMock = GuiComponentMock()
-        GUI.register(panelMock)
-
         Config.obsHost = "somewhereNotLocalhost"
-
-        assertFalse(panelMock.refreshScenesCalled)
-        assertFalse(panelMock.switchedScenesCalled)
-        assertFalse(panelMock.refreshTimerCalled)
-        assertFalse(panelMock.refreshOBSStatusCalled)
 
         val scenes = ArrayList<Scene>()
         scenes.add(SceneMock("Scene 1"))
@@ -68,12 +53,10 @@ class ObsSceneProcessorTest {
         // When
         ObsSceneProcessor.processOBSScenesToOBSStateScenes(scenes)
 
-        assertTrue(panelMock.refreshScenesCalled)
-        assertFalse(panelMock.switchedScenesCalled)
-        assertFalse(panelMock.refreshTimerCalled)
-        assertTrue(panelMock.refreshOBSStatusCalled)
         assertEquals(3, OBSState.scenes.size)
+        assertEquals(3, AppState.scenesState.value.scenes.size)
         assertNull(OBSState.clientActivityStatus)
+        assertNull(AppState.statusState.value.obsClientActivityStatus)
 
         assertEquals("Scene 1", OBSState.scenes[0].name)
         assertEquals(0, OBSState.scenes[0].sources.size)

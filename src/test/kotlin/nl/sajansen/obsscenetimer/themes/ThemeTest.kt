@@ -4,11 +4,12 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.mocks.ThemeMock
 import org.junit.After
 import java.awt.Color
-import javax.swing.UIManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @Suppress("DEPRECATION")
 class ThemeTest {
@@ -19,6 +20,7 @@ class ThemeTest {
         Config.approachingLimitColor = null
         Config.exceededLimitColor = null
         Config.theme = "LightTheme"
+        Theme.init()
     }
 
     @Test
@@ -27,26 +29,26 @@ class ThemeTest {
         Theme.init()
 
         // Then
-        assertEquals(LightTheme().BACKGROUND_COLOR, UIManager.get("Panel.background"))
+        assertEquals(LightTheme().BACKGROUND_COLOR, Theme.get.BACKGROUND_COLOR)
+        assertFalse(Theme.isDark())
 
         // When
         Config.theme = "DarkTheme"
         Theme.init()
 
         // Then
-        assertEquals(DarkTheme().BACKGROUND_COLOR, UIManager.get("Panel.background"))
+        assertEquals(DarkTheme().BACKGROUND_COLOR, Theme.get.BACKGROUND_COLOR)
+        assertTrue(Theme.isDark())
     }
 
     @Test
     fun testSetAndApplyNonExistingThemeDefaultsToDefaultTheme() {
-        UIManager.put("Panel.background", Color(0, 100, 200))
-        assertEquals(Color(0, 100, 200), UIManager.get("Panel.background"))
-
         Config.theme = "NonExistingTheme"
         Theme.init()
 
         // Then
-        assertEquals(LightTheme().BACKGROUND_COLOR, UIManager.get("Panel.background"))
+        assertEquals(LightTheme().BACKGROUND_COLOR, Theme.get.BACKGROUND_COLOR)
+        assertFalse(Theme.isDark())
     }
 
     @Test
@@ -54,9 +56,8 @@ class ThemeTest {
         Config.theme = "LightTheme"
         Theme.init()
 
-        // Then
-        assertEquals(2, Theme.availableThemes().size)
-        assertEquals(LightTheme().BACKGROUND_COLOR, UIManager.get("Panel.background"))
+        val initialCount = Theme.availableThemes().size
+        assertEquals(LightTheme().BACKGROUND_COLOR, Theme.get.BACKGROUND_COLOR)
 
         // When
         Theme.addTheme("ThemeMock", "Mock Theme", ThemeMock::class.java)
@@ -64,8 +65,8 @@ class ThemeTest {
         Theme.init()
 
         // Then
-        assertEquals(3, Theme.availableThemes().size)
-        assertEquals(Color.RED, UIManager.get("Panel.background"))
+        assertEquals(initialCount + 1, Theme.availableThemes().size)
+        assertEquals(Color.RED, Theme.get.BACKGROUND_COLOR)
     }
 
     @Test

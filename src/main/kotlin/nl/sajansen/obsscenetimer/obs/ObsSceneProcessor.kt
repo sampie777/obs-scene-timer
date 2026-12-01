@@ -9,7 +9,7 @@ import io.obswebsocket.community.client.message.response.scenes.GetSceneListResp
 import io.obswebsocket.community.client.model.Scene
 import io.obswebsocket.community.client.model.SceneItem
 import isAddressLocalhost
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.*
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
@@ -62,8 +62,9 @@ object ObsSceneProcessor {
             OBSSceneTimer.reset()
         }
 
-        GUI.switchedScenes()
-        GUI.refreshTimer()
+        OBSSceneTimer.setMaxTimerValue(newScene.getFinalTimeLimit().toLong())
+        AppState.switchedScenes()
+        AppState.refreshTimer()
 
         SceneLogger.log(OBSState.currentScene.name)
     }
@@ -71,7 +72,7 @@ object ObsSceneProcessor {
     fun loadScenes() {
         logger.info("Retrieving scenes")
         OBSState.clientActivityStatus = OBSClientStatus.LOADING_SCENES
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         try {
             OBSClient.getController()!!.getSceneList { response: GetSceneListResponse ->
@@ -127,11 +128,13 @@ object ObsSceneProcessor {
                     }
         }
 
-        GUI.refreshScenes()
+        val currentSceneLimit = OBSState.scenes.find { it.name == OBSState.currentScene.name }?.getFinalTimeLimit() ?: 0
+        OBSSceneTimer.setMaxTimerValue(currentSceneLimit.toLong())
+        AppState.refreshScenes()
 
         loadSceneItems(callback = {
             OBSState.clientActivityStatus = null
-            GUI.refreshOBSStatus()
+            AppState.refreshOBSStatus()
         })
     }
 
@@ -202,7 +205,7 @@ object ObsSceneProcessor {
             scene.sourcesAreLoading = false
 
             if (scene.sources.isEmpty()) {
-                GUI.onSceneTimeLimitUpdated(scene)
+                AppState.onSceneTimeLimitUpdated(scene)
             }
 
             callback?.invokeWithCatch(
@@ -242,7 +245,7 @@ object ObsSceneProcessor {
         }
 
         OBSState.clientActivityStatus = OBSClientStatus.LOADING_SCENE_SOURCES
-        GUI.refreshOBSStatus()
+        AppState.refreshOBSStatus()
 
         sources.forEach { source ->
             try {
@@ -285,7 +288,7 @@ object ObsSceneProcessor {
             source.settingsAreLoading = false
 
             OBSState.scenes.filter { it.sources.contains(source) }
-                .forEach(GUI::onSceneTimeLimitUpdated)
+                .forEach(AppState::onSceneTimeLimitUpdated)
 
             callback?.invokeWithCatch(
                 logger,
@@ -330,7 +333,7 @@ object ObsSceneProcessor {
         source.settingsAreLoading = false
 
         OBSState.scenes.filter { it.sources.contains(source) }
-            .forEach(GUI::onSceneTimeLimitUpdated)
+            .forEach(AppState::onSceneTimeLimitUpdated)
     }
 
     private fun responsePlaylistToTPlaylist(playlist: JsonArray): TPlayList {
@@ -392,7 +395,7 @@ object ObsSceneProcessor {
     private fun refreshGuiWithNewScenes() {
         logger.info("Refreshing GUI with new scenes")
         OBSState.clientActivityStatus = null
-        GUI.refreshScenes()
-        GUI.refreshOBSStatus()
+        AppState.refreshScenes()
+        AppState.refreshOBSStatus()
     }
 }

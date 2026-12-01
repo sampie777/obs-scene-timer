@@ -1,7 +1,7 @@
 package nl.sajansen.obsscenetimer.remotesync.client
 
 import com.google.gson.Gson
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
@@ -87,7 +87,7 @@ class TimerClientSocket(
     private fun processTimerMessage(message: TimerMessage) {
         OBSSceneTimer.timerMessage = message
         OBSState.currentScene = TScene(message.sceneName)
-        GUI.switchedScenes()
-        GUI.refreshTimer()
+        AppState.switchedScenes()
+        AppState.refreshTimer()
     }
 }

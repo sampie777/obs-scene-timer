@@ -20,7 +20,12 @@ class ScanResult(
 }
 
 
-class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus, private val timeout: Int = 200, private val port: Int = 4455) {
+class WebsocketScanner(
+    private val onStatus: (String) -> Unit = {},
+    private val onResult: (ScanResult) -> Unit = {},
+    private val timeout: Int = 200,
+    private val port: Int = 4455
+) {
     private val logger = LoggerFactory.getLogger(WebsocketScanner::class.java.name)
 
     private val threadPoolSize = 20
@@ -37,7 +42,7 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
         try {
             val scanResultFutures: ArrayList<Future<ScanResult>> = scanIpAddresses(es, localNetworkIpAddresses)
 
-            processStatus.setState("Filtering scan results")
+            onStatus("Filtering scan results")
             val addressesFound = scanResultFutures
                 .map { it.get() }
                 .filter { it.open }
@@ -55,7 +60,7 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
 
     private fun getNetworkIpAddresses(): List<String> {
         logger.info("Getting network IP addresses from host")
-        processStatus.setState("Getting network IP addresses")
+        onStatus("Getting network IP addresses")
         val networkIpAddresses = ArrayList<String>()
 
         NetworkInterface.getNetworkInterfaces()
@@ -93,7 +98,7 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
         return es.submit(Callable {
             try {
                 logger.debug("Probing: $ip:$port")
-                processStatus.setState("Probing: $ip:$port")
+                onStatus("Probing: $ip:$port")
 
                 val inetSocketAddress = InetSocketAddress(ip, port)
                 Socket().use { socket ->
@@ -102,7 +107,7 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
 
                 val scanResult = ScanResult(ip, port, true, inetSocketAddress.hostName)
                 logger.info("Found websocket on: $scanResult")
-                processStatus.addScanResult(scanResult)
+                onResult(scanResult)
 
                 return@Callable scanResult
             } catch (ex: Exception) {

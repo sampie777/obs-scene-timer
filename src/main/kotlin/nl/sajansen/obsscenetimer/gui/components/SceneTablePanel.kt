@@ -1,0 +1,286 @@
+package nl.sajansen.obsscenetimer.gui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import getTimeAsClock
+import nl.sajansen.obsscenetimer.ScenesUiState
+import nl.sajansen.obsscenetimer.objects.TScene
+import nl.sajansen.obsscenetimer.obs.OBSClientStatus
+import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
+
+@Composable
+fun SceneTablePanel(
+    state: ScenesUiState,
+    modifier: Modifier = Modifier,
+) {
+    val appColors = LocalAppThemeColors.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(appColors.background)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (state.remoteSyncClientMode) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopStart,
+            ) {
+                Text(
+                    text = "Scenes are not loaded in Client mode",
+                    fontSize = 15.sp,
+                    fontStyle = FontStyle.Italic,
+                    color = appColors.mutedText,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+            return@Column
+        }
+
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Scene",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = appColors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "Max duration (sec.)",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = appColors.onSurface,
+            )
+            Spacer(Modifier.width(28.dp))
+        }
+
+        HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
+
+        if (state.scenes.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "No scenes available",
+                    fontSize = 15.sp,
+                    color = appColors.mutedText,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(
+                    items = state.scenes,
+                    key = { it.name },
+                ) { scene ->
+                    SceneTableRow(
+                        scene = scene,
+                        isCurrent = scene.name == state.currentSceneName,
+                        state = state,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SceneTableRow(
+    scene: TScene,
+    isCurrent: Boolean,
+    state: ScenesUiState,
+) {
+    val appColors = LocalAppThemeColors.current
+    val formattedLimit = SceneDurationHelper.formatDuration(scene)
+    var inputText by remember(scene.name) { mutableStateOf(formattedLimit) }
+    var hasFocus by remember { mutableStateOf(false) }
+
+    // Keep text synchronized when external updates happen (e.g. FFmpeg auto-calculation or reload)
+    LaunchedEffect(formattedLimit, hasFocus) {
+        if (!hasFocus) {
+            inputText = formattedLimit
+        }
+    }
+
+    val rowBackground = if (isCurrent) {
+        appColors.selectionBackground.copy(alpha = 0.45f)
+    } else {
+        androidx.compose.ui.graphics.Color.Transparent
+    }
+
+    val tooltip = if (scene.groups.isEmpty()) {
+        null
+    } else {
+        "Group(s): ${scene.groups.joinToString(", ")}"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(rowBackground)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .testTag("scene_row_${scene.name}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppTooltip(
+            text = tooltip,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+        ) {
+            Text(
+                text = scene.name,
+                fontSize = 15.sp,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
+                color = appColors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        BasicTextField(
+            value = inputText,
+            onValueChange = { newValue ->
+                inputText = newValue
+                SceneDurationHelper.applyInputText(scene, newValue)
+            },
+            singleLine = true,
+            textStyle = TextStyle(
+                color = appColors.onSurface,
+                fontSize = 15.sp,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                textAlign = TextAlign.End,
+            ),
+            cursorBrush = SolidColor(appColors.onSurface),
+            modifier = Modifier
+                .width(100.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(appColors.textFieldBackground)
+                .border(1.dp, appColors.border, RoundedCornerShape(4.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .onFocusChanged { focusState ->
+                    hasFocus = focusState.isFocused
+                    if (!focusState.isFocused) {
+                        inputText = SceneDurationHelper.formatDuration(scene)
+                    }
+                }
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type == KeyEventType.KeyDown) {
+                        when (keyEvent.key) {
+                            Key.DirectionUp -> {
+                                SceneDurationHelper.stepTimeLimit(scene, 1)
+                                inputText = SceneDurationHelper.formatDuration(scene)
+                                true
+                            }
+                            Key.DirectionDown -> {
+                                SceneDurationHelper.stepTimeLimit(scene, -1)
+                                inputText = SceneDurationHelper.formatDuration(scene)
+                                true
+                            }
+                            else -> false
+                        }
+                    } else {
+                        false
+                    }
+                }
+                .testTag("scene_input_${scene.name}"),
+        )
+
+        Spacer(Modifier.width(6.dp))
+
+        SceneSourceStatusSlot(scene = scene, state = state)
+    }
+}
+
+@Composable
+private fun SceneSourceStatusSlot(
+    scene: TScene,
+    state: ScenesUiState,
+) {
+    val appColors = LocalAppThemeColors.current
+
+    Box(
+        modifier = Modifier.size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!state.isObsLocalhost || !state.autoCalculateBySources) {
+            return@Box
+        }
+
+        when {
+            scene.allSourceTimesAreLoaded() -> {
+                if (scene.timeLimit != null) {
+                    val autoLength = getTimeAsClock(scene.maxVideoLength().toLong(), looseFormat = true)
+                    AppTooltip(text = "Reset time to auto calculate max video length ($autoLength)") {
+                        IconButton(
+                            onClick = { SceneDurationHelper.resetToAutoCalculated(scene) },
+                            modifier = Modifier.size(24.dp).testTag("scene_reload_${scene.name}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Replay,
+                                contentDescription = "Reset to auto video length",
+                                tint = appColors.onSurface,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            state.clientActivityStatus == OBSClientStatus.LOADING_SCENES ||
+                state.clientActivityStatus == OBSClientStatus.LOADING_SCENE_SOURCES ||
+                scene.someSourceTimesAreLoading() -> {
+                AppTooltip(text = "Calculating media length...") {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp).testTag("scene_loading_${scene.name}"),
+                        strokeWidth = 2.dp,
+                        color = appColors.onSurface,
+                    )
+                }
+            }
+            else -> {
+                AppTooltip(text = "Scene's items not loaded") {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "Scene's items not loaded",
+                        tint = appColors.warning,
+                        modifier = Modifier.size(14.dp).testTag("scene_warning_${scene.name}"),
+                    )
+                }
+            }
+        }
+    }
+}

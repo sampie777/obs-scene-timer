@@ -1,7 +1,7 @@
 package nl.sajansen.obsscenetimer.objects
 
 import getTimeAsClock
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
@@ -12,7 +12,7 @@ import kotlin.math.max
 class SceneTimerTask : TimerTask() {
     override fun run() {
         OBSSceneTimer.increase()
-        GUI.refreshTimer()
+        AppState.refreshTimer()
 
         Config.save()
     }

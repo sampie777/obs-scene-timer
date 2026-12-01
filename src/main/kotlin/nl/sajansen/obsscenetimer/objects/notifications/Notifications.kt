@@ -1,10 +1,7 @@
 package nl.sajansen.obsscenetimer.objects.notifications
 
-import nl.sajansen.obsscenetimer.GUI
-import nl.sajansen.obsscenetimer.gui.mainFrame.MainFrame
+import nl.sajansen.obsscenetimer.AppState
 import org.slf4j.LoggerFactory
-import java.awt.EventQueue
-import javax.swing.JOptionPane
 
 object Notifications {
     private val logger = LoggerFactory.getLogger(Notifications.toString())
@@ -24,7 +21,7 @@ object Notifications {
             unreadNotifications++
         }
 
-        GUI.refreshNotifications()
+        AppState.refreshNotifications()
     }
 
     fun add(message: String, subject: String = "", markAsRead: Boolean = false) {
@@ -34,7 +31,7 @@ object Notifications {
     fun markAllAsRead() {
         logger.info("Marking all notifications as read")
         unreadNotifications = 0
-        GUI.refreshNotifications()
+        AppState.refreshNotifications()
     }
 
     fun clear() {
@@ -44,15 +41,7 @@ object Notifications {
 
     fun popup(notification: Notification, markAsRead: Boolean = true) {
         add(notification, markAsRead)
-
-        EventQueue.invokeLater {
-            JOptionPane.showMessageDialog(
-                MainFrame.getInstance(),
-                notification.message,
-                notification.subject,
-                JOptionPane.PLAIN_MESSAGE
-            )
-        }
+        AppState.showPopupNotification(notification)
     }
 
     fun popup(message: String, subject: String = "", markAsRead: Boolean = true) {

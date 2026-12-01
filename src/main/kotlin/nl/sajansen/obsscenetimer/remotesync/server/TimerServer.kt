@@ -2,13 +2,11 @@ package nl.sajansen.obsscenetimer.remotesync.server
 
 
 import getTimeAsClock
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
-import nl.sajansen.obsscenetimer.gui.Refreshable
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
-import nl.sajansen.obsscenetimer.remotesync.RemoteSyncRefreshableRegister
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.eclipse.jetty.server.Server
@@ -20,7 +18,7 @@ import org.slf4j.LoggerFactory
 import java.util.*
 import kotlin.concurrent.timerTask
 
-object TimerServer : Server(), Refreshable {
+object TimerServer : Server() {
     private val logger = LoggerFactory.getLogger(TimerServer::class.java.name)
 
     private val port = Config.remoteSyncServerPort
@@ -54,31 +52,29 @@ object TimerServer : Server(), Refreshable {
                 Rollbar.error(e, mapOf("port" to port), "Failed to initialize timer server")
                 e.printStackTrace()
                 Notifications.add("Failed to initialize server: ${e.localizedMessage}", "Remote Sync")
-                RemoteSyncRefreshableRegister.remoteSyncServerRefreshConnectionState()
+                AppState.refreshRemoteSync()
             }
         }
 
         logger.info("Starting timer server")
         try {
             start()
-            GUI.register(this)
         } catch (e: Exception) {
             logger.error("Failed to start timer server. ${e.localizedMessage}")
             Rollbar.error(e, mapOf("port" to port), "Failed to start timer server")
             e.printStackTrace()
             Notifications.add("Could not start server: ${e.localizedMessage}", "Remote Sync")
-            RemoteSyncRefreshableRegister.remoteSyncServerRefreshConnectionState()
+            AppState.refreshRemoteSync()
             return
         }
 
         logger.info("Timer server started")
-        RemoteSyncRefreshableRegister.remoteSyncServerRefreshConnectionState()
+        AppState.refreshRemoteSync()
     }
 
     fun stopServer() {
         logger.info("Stopping timer server")
 
-        GUI.unregister(this)
         try {
             stop()
         } catch (e: Exception) {
@@ -88,10 +84,10 @@ object TimerServer : Server(), Refreshable {
 
         logger.info("Timer server stopped")
         Notifications.add("Remote sync server stopped", "Remote Sync")
-        RemoteSyncRefreshableRegister.remoteSyncServerRefreshConnectionState()
+        AppState.refreshRemoteSync()
     }
 
-    override fun switchedScenes() {
+    fun onSceneSwitched() {
         if (Config.remoteSyncClientEnabled || !Config.remoteSyncServerEnabled) {
             return
         }
@@ -99,7 +95,7 @@ object TimerServer : Server(), Refreshable {
         Thread { updateClientsWithTimerMessage() }.start()
     }
 
-    override fun refreshTimer() {
+    fun onTimerRefreshed() {
         if (Config.remoteSyncClientEnabled || !Config.remoteSyncServerEnabled) {
             return
         }

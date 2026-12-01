@@ -1,9 +1,10 @@
 package nl.sajansen.obsscenetimer
 
-import exitApplication
+import androidx.compose.ui.window.application
+import exitApplication as performApplicationExit
 import getCurrentJarDirectory
 import nl.sajansen.obsscenetimer.config.Config
-import nl.sajansen.obsscenetimer.gui.mainFrame.MainFrame
+import nl.sajansen.obsscenetimer.gui.MainWindow
 import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.remotesync.client.TimerClient
 import nl.sajansen.obsscenetimer.remotesync.server.TimerServer
@@ -11,7 +12,6 @@ import nl.sajansen.obsscenetimer.themes.Theme
 import nl.sajansen.obsscenetimer.updater.UpdateChecker
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
-import java.awt.EventQueue
 
 fun main(args: Array<String>) {
     val logger = LoggerFactory.getLogger("Application")
@@ -26,17 +26,7 @@ fun main(args: Array<String>) {
     Config.save()
 
     Theme.init()
-
-    EventQueue.invokeAndWait {
-        try {
-            MainFrame.createAndShow()
-        }catch (t: Throwable) {
-            logger.error("Failed to initialize GUI. ${t.localizedMessage}")
-            Rollbar.error(t, "Failed to initialize GUI")
-            t.printStackTrace()
-            exitApplication()
-        }
-    }
+    AppState.refreshAll()
 
     if ("--clear-update-history" in args) {
         UpdateChecker().clearUpdateHistory()
@@ -55,6 +45,20 @@ fun main(args: Array<String>) {
         if ("--offline" !in args) {
             OBSClient.start()
         }
+    }
+
+    try {
+        application {
+            MainWindow(onExitApplication = {
+                performApplicationExit()
+            })
+        }
+        performApplicationExit()
+    } catch (t: Throwable) {
+        logger.error("Failed to initialize GUI. ${t.localizedMessage}")
+        Rollbar.error(t, "Failed to initialize GUI")
+        t.printStackTrace()
+        performApplicationExit()
     }
 }
 

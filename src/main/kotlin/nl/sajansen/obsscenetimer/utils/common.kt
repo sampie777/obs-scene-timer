@@ -1,7 +1,6 @@
 import com.google.gson.GsonBuilder
-import nl.sajansen.obsscenetimer.GUI
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
-import nl.sajansen.obsscenetimer.gui.mainFrame.MainFrame
 import nl.sajansen.obsscenetimer.objects.SceneLogger
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSClient
@@ -55,21 +54,13 @@ fun isAddressLocalhost(address: String): Boolean {
 fun exitApplication() {
     logger.info("Shutting down application")
 
-    MainFrame.getInstance()?.saveWindowPosition()
+    AppState.saveWindowState()
 
     try {
         logger.info("Stopping OBS client...")
         OBSClient.stop(true)
     } catch (t: Throwable) {
         logger.warn("Failed to correctly stop OBS client")
-        t.printStackTrace()
-    }
-
-    try {
-        logger.info("Closing windows...")
-        GUI.windowClosing(MainFrame.getInstance())
-    } catch (t: Throwable) {
-        logger.warn("Failed to correctly close windows")
         t.printStackTrace()
     }
 
