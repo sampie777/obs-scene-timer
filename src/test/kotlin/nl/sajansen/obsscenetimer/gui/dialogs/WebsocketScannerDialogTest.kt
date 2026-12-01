@@ -1,20 +1,10 @@
 package nl.sajansen.obsscenetimer.gui.dialogs
 
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
-import nl.sajansen.obsscenetimer.config.Config
+import androidx.compose.ui.test.*
 import nl.sajansen.obsscenetimer.objects.websocketScanner.ScanResult
 import nl.sajansen.obsscenetimer.resetConfig
 import nl.sajansen.obsscenetimer.themes.AppTheme
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class WebsocketScannerDialogTest {
@@ -43,7 +33,6 @@ class WebsocketScannerDialogTest {
 
     @Test
     fun testWebsocketScannerDialogContentDisplaysResultsAndSaves() = runComposeUiTest {
-        Config.obsAddress = "some address"
         var selectedIndex = -1
         var savedCalled = false
         val results = listOf(

@@ -1,9 +1,7 @@
 package nl.sajansen.obsscenetimer.utils
 
 import org.bytedeco.ffmpeg.avformat.AVFormatContext
-import org.bytedeco.ffmpeg.global.avformat.avformat_close_input
-import org.bytedeco.ffmpeg.global.avformat.avformat_find_stream_info
-import org.bytedeco.ffmpeg.global.avformat.avformat_open_input
+import org.bytedeco.ffmpeg.global.avformat.*
 import org.bytedeco.ffmpeg.global.avutil.AV_NOPTS_VALUE
 import org.bytedeco.javacpp.PointerPointer
 import org.slf4j.LoggerFactory

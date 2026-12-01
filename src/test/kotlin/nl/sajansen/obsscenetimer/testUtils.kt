@@ -3,7 +3,6 @@ package nl.sajansen.obsscenetimer
 import nl.sajansen.obsscenetimer.config.Config
 
 fun resetConfig() {
-    Config.obsAddress = "ws://localhost:4455"
     Config.obsHost = "localhost"
     Config.obsPort = 4455
     Config.sceneProperties.tScenes.clear()

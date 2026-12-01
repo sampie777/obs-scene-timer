@@ -8,23 +8,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.KeyShortcut
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.ApplicationScope
-import androidx.compose.ui.window.MenuBar
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.WindowPlacement
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberWindowState
-import exitApplication as performApplicationExit
+import androidx.compose.ui.window.*
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ApplicationInfo
 import nl.sajansen.obsscenetimer.config.Config
@@ -32,13 +19,7 @@ import nl.sajansen.obsscenetimer.gui.components.HorizontalSplitPane
 import nl.sajansen.obsscenetimer.gui.components.OBSStatusBar
 import nl.sajansen.obsscenetimer.gui.components.SceneTablePanel
 import nl.sajansen.obsscenetimer.gui.components.TimerPanel
-import nl.sajansen.obsscenetimer.gui.dialogs.ConfigDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.GroupingDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.InfoDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.NotificationPopupDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.NotificationsDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.UpdatePopupDialog
-import nl.sajansen.obsscenetimer.gui.dialogs.WebsocketScannerDialog
+import nl.sajansen.obsscenetimer.gui.dialogs.*
 import nl.sajansen.obsscenetimer.gui.utils.WindowsTaskbarProgress
 import nl.sajansen.obsscenetimer.gui.utils.loadPainterResource
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
@@ -57,6 +38,7 @@ import org.slf4j.LoggerFactory
 import java.awt.Dimension
 import java.awt.Point
 import kotlin.math.max
+import exitApplication as performApplicationExit
 
 data class InitialWindowConfig(
     val size: DpSize,
@@ -188,7 +170,7 @@ object RemoteSyncController {
 }
 
 @Composable
-fun ApplicationScope.MainWindow(
+fun MainWindow(
     onExitApplication: () -> Unit = { performApplicationExit() },
 ) {
     val timerState by AppState.timerState.collectAsState()

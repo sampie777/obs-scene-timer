@@ -15,7 +15,7 @@ import java.lang.reflect.Modifier
 import java.util.*
 
 object PropertyLoader {
-    private val logger = LoggerFactory.getLogger(PropertyLoader.toString())
+    private val logger = LoggerFactory.getLogger(toString())
 
     // En-/disables the creation of a properties file and writing to a properties file.
     // Leave disabled when running tests.
@@ -127,7 +127,7 @@ object PropertyLoader {
                     field.isAccessible = true
                     val configValue = field.get(Config)
 
-                    logger.trace("Saving config field: ${field.name} with value: $configValue")
+                    logger.trace("Saving config field: {} with value: {}", field.name, configValue)
                     typedValueToPropertyValue(newProperties, field.name, field.type, configValue)
 
                 } catch (e: IllegalArgumentException) {

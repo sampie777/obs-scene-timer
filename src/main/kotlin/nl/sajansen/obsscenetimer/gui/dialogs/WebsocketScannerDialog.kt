@@ -101,7 +101,6 @@ class WebsocketScannerController {
         }
 
         logger.info("Saving new obsAddress: $newAddress")
-        Config.obsAddress = newAddress
         Config.obsHost = newAddress.substringAfter("://").substringBeforeLast(":")
         val obsPort = newAddress.substringAfterLast(":")
         if (obsPort == Config.obsHost) {

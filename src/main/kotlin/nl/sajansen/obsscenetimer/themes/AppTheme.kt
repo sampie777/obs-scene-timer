@@ -3,15 +3,11 @@ package nl.sajansen.obsscenetimer.themes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import javax.swing.RootPaneContainer
 import java.awt.Color as AwtColor
 import java.awt.Window as AwtWindow
-import javax.swing.RootPaneContainer
 
 fun AwtColor.toComposeColor(): Color = Color(red = red, green = green, blue = blue, alpha = alpha)
 

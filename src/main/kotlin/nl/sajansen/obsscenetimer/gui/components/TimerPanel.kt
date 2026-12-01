@@ -29,6 +29,7 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TimerState
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun TimerPanel(
@@ -42,7 +43,7 @@ fun TimerPanel(
     LaunchedEffect(state.flashToken) {
         if (state.flashToken > 0L) {
             isFlashing = true
-            delay(Config.timerFlashDurationInMilliSeconds.toLong().coerceAtLeast(1L))
+            delay(Config.timerFlashDurationInMilliSeconds.toLong().coerceAtLeast(1L).milliseconds)
             isFlashing = false
         }
     }

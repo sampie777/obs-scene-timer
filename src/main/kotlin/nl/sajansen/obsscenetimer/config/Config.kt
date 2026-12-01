@@ -12,11 +12,9 @@ import java.awt.Point
 import java.io.FileNotFoundException
 
 object Config {
-    private val logger = LoggerFactory.getLogger(Config.toString())
+    private val logger = LoggerFactory.getLogger(toString())
 
     // OBS Connection
-    @Deprecated("Use obsHost and obsPort instead")
-    var obsAddress: String = "ws://localhost:4455"
     var obsHost: String = "localhost"
     var obsPort: Int = 4455
     var obsPassword: String = ""
@@ -54,7 +52,7 @@ object Config {
     var enableAutomaticErrorReporting: Boolean = true
 
     // Window Layout
-    var theme: String = "LightTheme"
+    var theme: String = "DarkTheme"
     var windowRestoreLastPosition: Boolean = true
     var mainWindowLocation: Point = Point(0, 0)
     var mainWindowSize: Dimension = Dimension(900, 600)
@@ -73,8 +71,6 @@ object Config {
     var remoteSyncServerEnabled: Boolean = false
     var remoteSyncClientEnabled: Boolean = false
 
-    @Deprecated("Use remoteSyncClientHost and remoteSyncServerPort instead")
-    var remoteSyncClientAddress: String = obsAddress.replace(":4455", ":4050")
     var remoteSyncServerHost: String = obsHost
     var remoteSyncServerPort: Int = 4050
     var remoteSyncClientReconnectionTimeout: Long = 3000

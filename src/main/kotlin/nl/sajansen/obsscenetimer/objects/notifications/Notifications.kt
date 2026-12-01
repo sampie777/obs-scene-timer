@@ -4,7 +4,7 @@ import nl.sajansen.obsscenetimer.AppState
 import org.slf4j.LoggerFactory
 
 object Notifications {
-    private val logger = LoggerFactory.getLogger(Notifications.toString())
+    private val logger = LoggerFactory.getLogger(toString())
 
     private const val maxNotifications = 200
     val list: ArrayList<Notification> = ArrayList()

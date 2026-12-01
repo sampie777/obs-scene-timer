@@ -78,14 +78,12 @@ class ConfigFormState {
             key = "obsHost",
             label = "OBS websocket host address",
             allowEmpty = false,
-            onSave = { newValue -> Config.obsAddress = "ws://$newValue:${Config.obsPort}" },
         ),
         ConfigFieldItem.IntField(
             key = "obsPort",
             label = "OBS websocket port",
             min = 0,
             max = 65535,
-            onSave = { newValue -> Config.obsAddress = "ws://${Config.obsHost}:$newValue" },
         ),
         ConfigFieldItem.StringField(
             key = "obsPassword",
@@ -189,19 +187,6 @@ class ConfigFormState {
             label = "Enable scene change logging",
         ),
         ConfigFieldItem.Header("Remote Synchronisation"),
-        ConfigFieldItem.StringField(
-            key = "remoteSyncServerHost",
-            label = "OBS Scene Timer server host to connect to",
-            allowEmpty = true,
-            onSave = { newValue -> Config.remoteSyncClientAddress = "ws://$newValue:${Config.remoteSyncServerPort}" },
-        ),
-        ConfigFieldItem.IntField(
-            key = "remoteSyncServerPort",
-            label = "Port to run on / connect to",
-            min = 0,
-            max = 65535,
-            onSave = { newValue -> Config.remoteSyncClientAddress = "ws://${Config.remoteSyncServerHost}:$newValue" },
-        ),
         ConfigFieldItem.LongField(
             key = "remoteSyncClientReconnectionTimeout",
             label = "Connection retry interval (millisec.) (client only)",

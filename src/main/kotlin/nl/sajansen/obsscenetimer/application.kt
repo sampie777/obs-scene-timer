@@ -1,7 +1,6 @@
 package nl.sajansen.obsscenetimer
 
 import androidx.compose.ui.window.application
-import exitApplication as performApplicationExit
 import getCurrentJarDirectory
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.gui.MainWindow
@@ -12,6 +11,7 @@ import nl.sajansen.obsscenetimer.themes.Theme
 import nl.sajansen.obsscenetimer.updater.UpdateChecker
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
+import exitApplication as performApplicationExit
 
 fun main(args: Array<String>) {
     val logger = LoggerFactory.getLogger("Application")
@@ -22,7 +22,6 @@ fun main(args: Array<String>) {
     Config.enableWriteToFile(true)
     Config.load()
     Rollbar.enable(Config.enableAutomaticErrorReporting)
-    setObsParametersFromObsAddress()
     Config.save()
 
     Theme.init()
@@ -49,9 +48,9 @@ fun main(args: Array<String>) {
 
     try {
         application {
-            MainWindow(onExitApplication = {
+            MainWindow {
                 performApplicationExit()
-            })
+            }
         }
         performApplicationExit()
     } catch (t: Throwable) {
@@ -59,27 +58,5 @@ fun main(args: Array<String>) {
         Rollbar.error(t, "Failed to initialize GUI")
         t.printStackTrace()
         performApplicationExit()
-    }
-}
-
-fun setObsParametersFromObsAddress() {
-    if (Config.obsAddress != "ws://${Config.obsHost}:${Config.obsPort}" && Config.obsAddress.isNotEmpty()) {
-        Config.obsHost = Config.obsAddress.substringAfter("://").substringBeforeLast(":")
-        val obsPort = Config.obsAddress.substringAfterLast(":")
-        if (obsPort == Config.obsHost) {
-            Config.obsPort = 4455   // Default port
-        } else {
-            Config.obsPort = obsPort.toIntOrNull() ?: 4455
-        }
-    }
-
-    if (Config.remoteSyncClientAddress != "ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}" && Config.remoteSyncClientAddress.isNotEmpty()) {
-        Config.remoteSyncServerHost = Config.remoteSyncClientAddress.substringAfter("://").substringBeforeLast(":")
-        val obsPort = Config.remoteSyncClientAddress.substringAfterLast(":")
-        if (obsPort == Config.remoteSyncServerHost) {
-            Config.remoteSyncServerPort = 4050   // Default port
-        } else {
-            Config.remoteSyncServerPort = obsPort.toIntOrNull() ?: 4050
-        }
     }
 }
