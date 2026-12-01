@@ -103,6 +103,7 @@ function rollback {
 trap rollback EXIT
 
 function checkRequiredTools {
+  local require_jpackage="${1:-true}"
   local tools=("git" "java" "sed" "awk" "cut" "grep")
   for tool in "${tools[@]}"; do
     if ! command -v "$tool" > /dev/null 2>&1; then
@@ -116,7 +117,7 @@ function checkRequiredTools {
     exit 1
   fi
 
-  if ! command -v "jpackage" > /dev/null 2>&1; then
+  if [ "$require_jpackage" = true ] && ! command -v "jpackage" > /dev/null 2>&1; then
     if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/jpackage" ]; then
       echo "Error: Required tool 'jpackage' (needed for packageDistributionForCurrentOS) is not installed or not in PATH / JAVA_HOME." >&2
       exit 1
@@ -292,9 +293,16 @@ function setVersion {
 function runRelease {
   local release_type="$1"
 
+  local build_locally=false
+  local build_local_reply
+  read -r -p "Build native package locally as well? [y/N] " build_local_reply
+  if [[ "$build_local_reply" =~ ^[Yy]$ ]]; then
+    build_locally=true
+  fi
+
   PHASE="PREFLIGHT_CHECKS"
   echo "==> Running pre-flight checks..."
-  checkRequiredTools
+  checkRequiredTools "$build_locally"
   checkJavaVersion
   checkGitClean
   checkCurrentBranch
@@ -337,10 +345,15 @@ function runRelease {
   echo "==> Updating build.gradle.kts to ${release_version}..."
   setVersion "${release_version}"
 
-  # 7. Verify checks and native package build
+  # 7. Verify checks and optional native package build
   PHASE="BUILD_AND_PACKAGE"
-  echo "==> Running checks and packaging ${release_version}..."
-  ./gradlew clean check packageDistributionForCurrentOS
+  if [ "$build_locally" = true ]; then
+    echo "==> Running checks and packaging ${release_version}..."
+    ./gradlew clean check packageDistributionForCurrentOS
+  else
+    echo "==> Running checks for ${release_version} (skipping local packaging)..."
+    ./gradlew clean check
+  fi
 
   # 8. Create release commit and tag
   PHASE="COMMIT_AND_TAG"
