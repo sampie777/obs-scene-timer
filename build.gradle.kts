@@ -86,12 +86,18 @@ compose.desktop {
                 upgradeUuid = "9B7E7E6E-4D1F-4B5D-9E6A-2A4E8F5B1C01"
             }
             macOS {
-                iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon-512.png"))
+                iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon.icns"))
                 bundleID = "nl.sajansen.obsscenetimer"
             }
             linux {
                 iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon-512.png"))
             }
         }
+    }
+}
+
+tasks.withType<JavaExec>().configureEach {
+    if (System.getProperty("os.name").lowercase().contains("mac")) {
+        jvmArgs("-Xdock:icon=${project.file("src/main/resources/nl/sajansen/obsscenetimer/icon-512.png").absolutePath}")
     }
 }

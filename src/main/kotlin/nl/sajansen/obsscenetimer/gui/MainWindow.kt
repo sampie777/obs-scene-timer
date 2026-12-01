@@ -8,6 +8,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -21,7 +23,8 @@ import nl.sajansen.obsscenetimer.gui.components.SceneTablePanel
 import nl.sajansen.obsscenetimer.gui.components.TimerPanel
 import nl.sajansen.obsscenetimer.gui.dialogs.*
 import nl.sajansen.obsscenetimer.gui.utils.WindowsTaskbarProgress
-import nl.sajansen.obsscenetimer.gui.utils.loadPainterResource
+import nl.sajansen.obsscenetimer.gui.utils.loadBufferedImageResource
+import nl.sajansen.obsscenetimer.gui.utils.setTaskbarIconImage
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TimerState
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
@@ -193,13 +196,25 @@ fun MainWindow(
     var showScannerDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
 
-    val defaultIcon = remember { loadPainterResource("/nl/sajansen/obsscenetimer/icon-512.png") }
-    val orangeIcon = remember { loadPainterResource("/nl/sajansen/obsscenetimer/icon-orange-512.png") }
-    val redIcon = remember { loadPainterResource("/nl/sajansen/obsscenetimer/icon-red-512.png") }
+    val defaultIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-512.png") }
+    val orangeIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-orange-512.png") }
+    val redIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-red-512.png") }
+    val defaultIcon = remember(defaultIconImage) { defaultIconImage?.let { BitmapPainter(it.toComposeImageBitmap()) } }
+    val orangeIcon = remember(orangeIconImage) { orangeIconImage?.let { BitmapPainter(it.toComposeImageBitmap()) } }
+    val redIcon = remember(redIconImage) { redIconImage?.let { BitmapPainter(it.toComposeImageBitmap()) } }
+    val currentIconImage = when (timerState.timerState) {
+        TimerState.EXCEEDED -> redIconImage
+        TimerState.APPROACHING -> orangeIconImage
+        TimerState.NEUTRAL -> defaultIconImage
+    }
     val currentIcon = when (timerState.timerState) {
         TimerState.EXCEEDED -> redIcon
         TimerState.APPROACHING -> orangeIcon
         TimerState.NEUTRAL -> defaultIcon
+    }
+
+    LaunchedEffect(currentIconImage) {
+        setTaskbarIconImage(currentIconImage)
     }
 
     val taskbarProgress = remember { WindowsTaskbarProgress() }

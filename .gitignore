@@ -17,3 +17,4 @@ release.py
 secrets.properties
 skills
 .DS_Store
+.kotlin
