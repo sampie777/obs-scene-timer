@@ -20,7 +20,7 @@ class ScanResult(
 }
 
 
-class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus, private val timeout: Int = 200, private val port: Int = 4444) {
+class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus, private val timeout: Int = 200, private val port: Int = 4455) {
     private val logger = LoggerFactory.getLogger(WebsocketScanner::class.java.name)
 
     private val threadPoolSize = 20

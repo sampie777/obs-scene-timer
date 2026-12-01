@@ -18,7 +18,7 @@ class WebsocketScannerInfoPanel : JPanel() {
         titleLabel.font = Font("Dialog", Font.BOLD, 12)
 
         val infoLabel = JLabel("<html>Click scan to scan the local network for any open OBS websockets. " +
-                "The scanner will scan all available IP addresses matching 192.168.*.* on port 4444.</html>")
+                "The scanner will scan all available IP addresses matching 192.168.*.* on port 4455.</html>")
         infoLabel.font = Font("Dialog", Font.PLAIN, 12)
 
         add(titleLabel)

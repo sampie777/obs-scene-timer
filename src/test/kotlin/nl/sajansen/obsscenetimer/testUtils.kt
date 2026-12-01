@@ -4,7 +4,7 @@ import nl.sajansen.obsscenetimer.config.Config
 import java.awt.EventQueue
 
 fun resetConfig() {
-    Config.obsAddress = "ws://localhost:4444"
+    Config.obsAddress = "ws://localhost:4455"
     Config.obsHost = "localhost"
     Config.obsPort = 4455
     Config.sceneProperties.tScenes.clear()

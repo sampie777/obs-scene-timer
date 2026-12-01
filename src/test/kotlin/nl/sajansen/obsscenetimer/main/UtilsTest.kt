@@ -28,11 +28,11 @@ class UtilsTest {
 
     @Test
     fun testIsAddressLocalhost() {
-        assertTrue(isAddressLocalhost("ws://localhost:4444"))
-        assertTrue(isAddressLocalhost("ws://127.0.0.1:4444"))
+        assertTrue(isAddressLocalhost("ws://localhost:4455"))
+        assertTrue(isAddressLocalhost("ws://127.0.0.1:4455"))
         assertTrue(isAddressLocalhost("http://localhost/"))
-        assertFalse(isAddressLocalhost("ws://196.178.168.1:4444"))
-        assertFalse(isAddressLocalhost("ws://somedomain:4444"))
+        assertFalse(isAddressLocalhost("ws://196.178.168.1:4455"))
+        assertFalse(isAddressLocalhost("ws://somedomain:4455"))
         assertFalse(isAddressLocalhost("http://somedomain/"))
     }
 }
