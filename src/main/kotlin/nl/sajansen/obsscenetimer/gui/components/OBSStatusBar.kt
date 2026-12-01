@@ -3,9 +3,6 @@ package nl.sajansen.obsscenetimer.gui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -22,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.sajansen.obsscenetimer.NotificationsUiState
 import nl.sajansen.obsscenetimer.StatusUiState
+import nl.sajansen.obsscenetimer.gui.utils.AppIcons
 import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
 import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
@@ -116,7 +114,7 @@ fun OBSStatusBar(
                     .testTag("notifications_button"),
             ) {
                 Icon(
-                    imageVector = if (hasUnread) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
+                    imageVector = if (hasUnread) AppIcons.NotificationsActive else AppIcons.Notifications,
                     contentDescription = bellTooltip,
                     tint = if (hasUnread) appColors.notificationAlert else appColors.onSurface,
                     modifier = Modifier.size(20.dp),

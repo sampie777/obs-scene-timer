@@ -2,13 +2,13 @@
 kotlin = "2.4.21"
 compose-multiplatform = "1.12.2"
 compose-material3 = "1.12.0-alpha03"
-compose-material-icons = "1.7.3"
 coroutines = "1.11.0"
 junit = "4.13.2"
 jetty = "9.4.58.v20250814"
 gson = "2.15.0"
 obswebsocket = "2.0.0"
 ffmpeg = "8.1.2-1.5.14"
+javacpp = "1.5.14"
 bridj = "0.7.0"
 mockito = "5.25.0"
 rollbar = "2.4.0"
@@ -16,7 +16,6 @@ logback = "1.6.8"
 
 [libraries]
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
-compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-material-icons" }
 compose-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "compose-multiplatform" }
 kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -26,7 +25,8 @@ jetty-websocket-server = { module = "org.eclipse.jetty.websocket:websocket-serve
 jetty-websocket-client = { module = "org.eclipse.jetty.websocket:websocket-client", version.ref = "jetty" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 obs-websocket-client = { module = "io.obs-websocket.community:client", version.ref = "obswebsocket" }
-bytedeco-ffmpeg-platform = { module = "org.bytedeco:ffmpeg-platform", version.ref = "ffmpeg" }
+bytedeco-ffmpeg = { module = "org.bytedeco:ffmpeg", version.ref = "ffmpeg" }
+bytedeco-javacpp = { module = "org.bytedeco:javacpp", version.ref = "javacpp" }
 bridj = { module = "com.nativelibs4java:bridj", version.ref = "bridj" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 rollbar-java = { module = "com.rollbar:rollbar-java", version.ref = "rollbar" }

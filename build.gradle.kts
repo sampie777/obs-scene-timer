@@ -21,10 +21,22 @@ kotlin {
     jvmToolchain(21)
 }
 
+val osName = System.getProperty("os.name").lowercase()
+val osArch = System.getProperty("os.arch").lowercase()
+val javacppPlatform = when {
+    osName.contains("mac") -> if (osArch.contains("aarch64") || osArch.contains("arm64")) "macosx-arm64" else "macosx-x86_64"
+    osName.contains("win") -> if (osArch.contains("64")) "windows-x86_64" else "windows-x86"
+    osName.contains("linux") -> when {
+        osArch.contains("aarch64") || osArch.contains("arm64") -> "linux-arm64"
+        osArch.contains("arm") -> "linux-armhf"
+        else -> "linux-x86_64"
+    }
+    else -> error("Unsupported OS for JavaCPP/FFmpeg: $osName ($osArch)")
+}
+
 dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.extended)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.swing)
@@ -35,7 +47,10 @@ dependencies {
     implementation(libs.obs.websocket.client) {
         exclude(group = "org.slf4j", module = "slf4j-simple")
     }
-    implementation(libs.bytedeco.ffmpeg.platform)
+    implementation(libs.bytedeco.ffmpeg)
+    implementation(variantOf(libs.bytedeco.ffmpeg) { classifier(javacppPlatform) })
+    implementation(libs.bytedeco.javacpp)
+    implementation(variantOf(libs.bytedeco.javacpp) { classifier(javacppPlatform) })
     implementation(libs.bridj)
     implementation(libs.rollbar.java)
 
@@ -69,6 +84,11 @@ tasks.processResources {
 compose.desktop {
     application {
         mainClass = "nl.sajansen.obsscenetimer.ApplicationKt"
+
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("proguard-rules.pro"))
+            obfuscate.set(false)
+        }
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)

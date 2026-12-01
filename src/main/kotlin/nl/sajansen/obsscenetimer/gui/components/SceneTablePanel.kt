@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import getTimeAsClock
 import nl.sajansen.obsscenetimer.ScenesUiState
+import nl.sajansen.obsscenetimer.gui.utils.AppIcons
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.obs.OBSClientStatus
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
@@ -256,7 +254,7 @@ private fun SceneSourceStatusSlot(
                             modifier = Modifier.size(24.dp).testTag("scene_reload_${scene.name}"),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Replay,
+                                imageVector = AppIcons.Replay,
                                 contentDescription = "Reset to auto video length",
                                 tint = appColors.onSurface,
                                 modifier = Modifier.size(15.dp),
@@ -281,7 +279,7 @@ private fun SceneSourceStatusSlot(
             else -> {
                 AppTooltip(text = "Scene's items not loaded") {
                     Icon(
-                        imageVector = Icons.Default.Warning,
+                        imageVector = AppIcons.Warning,
                         contentDescription = "Scene's items not loaded",
                         tint = appColors.warning,
                         modifier = Modifier.size(14.dp).testTag("scene_warning_${scene.name}"),

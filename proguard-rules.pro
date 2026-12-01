@@ -1,0 +1,58 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable,*Annotation*
+
+-keep class nl.sajansen.obsscenetimer.ApplicationKt { *; }
+
+# Config reflection (PropertyLoader iterates declaredFields)
+-keep class nl.sajansen.obsscenetimer.config.Config { *; }
+
+# Dynamic theme instantiation (Theme.loadTheme)
+-keep class * extends nl.sajansen.obsscenetimer.themes.BaseTheme {
+    <init>(...);
+}
+
+# Gson DTOs
+-keep class nl.sajansen.obsscenetimer.objects.Json { *; }
+-keep class nl.sajansen.obsscenetimer.objects.Json$** { *; }
+-keep class nl.sajansen.obsscenetimer.remotesync.objects.** { *; }
+-keep class nl.sajansen.obsscenetimer.updater.LatestVersionResponseJson { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+
+# Jetty WebSocket annotated/reflected endpoints
+-keep class nl.sajansen.obsscenetimer.remotesync.server.EventServlet { *; }
+-keep class nl.sajansen.obsscenetimer.remotesync.server.EventSocket { *; }
+-keep class nl.sajansen.obsscenetimer.remotesync.client.TimerClientSocket { *; }
+-keep class org.eclipse.jetty.** { *; }
+
+# OBS WebSocket client (Gson DTOs and reflection)
+-keep class io.obswebsocket.** { *; }
+
+# BridJ & native Windows APIs
+-keep class nl.sajansen.obsscenetimer.themes.WindowsDwmApi { *; }
+-keep class org.bridj.** { *; }
+
+# JavaCPP & FFmpeg JNI/native bindings
+-keep class org.bytedeco.** { *; }
+
+# Logging & error reporting
+-keep class ch.qos.logback.** { *; }
+-keep class org.slf4j.** { *; }
+-keep class com.rollbar.** { *; }
+
+# Suppress harmless warnings from optional/platform-specific dependencies
+-dontwarn org.bytedeco.**
+-dontwarn org.bridj.**
+-dontwarn org.eclipse.jetty.**
+-dontwarn com.rollbar.**
+-dontwarn ch.qos.logback.**
+-dontwarn org.slf4j.**
+-dontwarn com.google.gson.**
+-dontwarn io.obswebsocket.**
+-dontwarn java.lang.invoke.**
+-dontwarn sun.misc.**
+-dontwarn javax.annotation.**
+-dontwarn kotlin.**
+-dontwarn kotlinx.**
+-dontwarn org.jetbrains.skia.**
+-dontwarn org.jetbrains.skiko.**

@@ -119,7 +119,7 @@ function checkRequiredTools {
 
   if [ "$require_jpackage" = true ] && ! command -v "jpackage" > /dev/null 2>&1; then
     if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/jpackage" ]; then
-      echo "Error: Required tool 'jpackage' (needed for packageDistributionForCurrentOS) is not installed or not in PATH / JAVA_HOME." >&2
+      echo "Error: Required tool 'jpackage' (needed for packageReleaseDistributionForCurrentOS) is not installed or not in PATH / JAVA_HOME." >&2
       exit 1
     fi
   fi
@@ -349,7 +349,7 @@ function runRelease {
   PHASE="BUILD_AND_PACKAGE"
   if [ "$build_locally" = true ]; then
     echo "==> Running checks and packaging ${release_version}..."
-    ./gradlew clean check packageDistributionForCurrentOS
+    ./gradlew clean check packageReleaseDistributionForCurrentOS
   else
     echo "==> Running checks for ${release_version} (skipping local packaging)..."
     ./gradlew clean check
@@ -404,13 +404,13 @@ function buildExecutable {
 
   PHASE="BUILD_EXECUTABLE"
   echo "==> Building executable for version ${current_version}..."
-  ./gradlew packageDistributionForCurrentOS
+  ./gradlew packageReleaseDistributionForCurrentOS
 
   PHASE="COMPLETED"
   echo ""
   echo "=========================================="
   echo " Executable build (${current_version}) completed successfully!"
-  echo " Output directory: build/compose/binaries/main/"
+  echo " Output directory: build/compose/binaries/main-release/"
   echo "=========================================="
 }
 
