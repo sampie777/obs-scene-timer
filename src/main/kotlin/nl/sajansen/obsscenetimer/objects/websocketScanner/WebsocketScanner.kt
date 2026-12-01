@@ -33,19 +33,24 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
             .filter { it.startsWith("192.168.") }
             .distinct()
 
-        val scanResultFutures: ArrayList<Future<ScanResult>> = scanIpAddresses(localNetworkIpAddresses)
+        val es: ExecutorService = Executors.newFixedThreadPool(threadPoolSize)
+        try {
+            val scanResultFutures: ArrayList<Future<ScanResult>> = scanIpAddresses(es, localNetworkIpAddresses)
 
-        processStatus.setState("Filtering scan results")
-        val addressesFound = scanResultFutures
-            .map { it.get() }
-            .filter { it.open }
+            processStatus.setState("Filtering scan results")
+            val addressesFound = scanResultFutures
+                .map { it.get() }
+                .filter { it.open }
 
-        if (addressesFound.isEmpty()) {
-            logger.info("No open websockets found")
+            if (addressesFound.isEmpty()) {
+                logger.info("No open websockets found")
+                return addressesFound
+            }
+
             return addressesFound
+        } finally {
+            es.shutdownNow()
         }
-
-        return addressesFound
     }
 
     private fun getNetworkIpAddresses(): List<String> {
@@ -64,8 +69,7 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
         return networkIpAddresses
     }
 
-    private fun scanIpAddresses(localNetworkIpAddresses: List<String>): ArrayList<Future<ScanResult>> {
-        val es: ExecutorService = Executors.newFixedThreadPool(threadPoolSize)
+    private fun scanIpAddresses(es: ExecutorService, localNetworkIpAddresses: List<String>): ArrayList<Future<ScanResult>> {
         val scanResultFutures: ArrayList<Future<ScanResult>> = ArrayList()
 
         // Try localhost first
@@ -91,10 +95,10 @@ class WebsocketScanner(private val processStatus: WebsocketScannerProcessStatus,
                 logger.debug("Probing: $ip:$port")
                 processStatus.setState("Probing: $ip:$port")
 
-                val socket = Socket()
                 val inetSocketAddress = InetSocketAddress(ip, port)
-                socket.connect(inetSocketAddress, timeout)
-                socket.close()
+                Socket().use { socket ->
+                    socket.connect(inetSocketAddress, timeout)
+                }
 
                 val scanResult = ScanResult(ip, port, true, inetSocketAddress.hostName)
                 logger.info("Found websocket on: $scanResult")

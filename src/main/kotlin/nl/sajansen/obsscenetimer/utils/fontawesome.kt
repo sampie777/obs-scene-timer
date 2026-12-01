@@ -9,10 +9,12 @@ import javax.swing.JLabel
 import javax.swing.Timer
 
 
-private val faRegular = ApplicationInfo::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/fontawesome/fa-regular-400.ttf")
-private val faSolid = ApplicationInfo::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/fontawesome/fa-solid-900.ttf")
-val faRegularFont: Font = Font.createFont(Font.TRUETYPE_FONT, faRegular)
-val faSolidFont: Font = Font.createFont(Font.TRUETYPE_FONT, faSolid)
+val faRegularFont: Font = ApplicationInfo::class.java
+    .getResourceAsStream("/nl/sajansen/obsscenetimer/fontawesome/fa-regular-400.ttf")!!
+    .use { Font.createFont(Font.TRUETYPE_FONT, it) }
+val faSolidFont: Font = ApplicationInfo::class.java
+    .getResourceAsStream("/nl/sajansen/obsscenetimer/fontawesome/fa-solid-900.ttf")!!
+    .use { Font.createFont(Font.TRUETYPE_FONT, it) }
 
 open class FAIcon(
     icon: String,
@@ -23,14 +25,23 @@ open class FAIcon(
     var rotationStep: Double = 0.1,
 ) : JLabel(icon) {
     private var currentRotation: Double = 0.0
+    private val rotationTimer: Timer? = if (rotating) Timer(rotationInterval) { animationStep() } else null
+    private val repaintTimer: Timer? = if (rotating) Timer(1) { repaint() } else null
 
     init {
         font = if (solid) faSolidFont.deriveFont(fontSize) else faRegularFont.deriveFont(fontSize)
+    }
 
-        if (rotating) {
-            Timer(rotationInterval) { animationStep() }.start()
-            Timer(1) { repaint() }.start()
-        }
+    override fun addNotify() {
+        super.addNotify()
+        rotationTimer?.start()
+        repaintTimer?.start()
+    }
+
+    override fun removeNotify() {
+        rotationTimer?.stop()
+        repaintTimer?.stop()
+        super.removeNotify()
     }
 
     private fun animationStep() {

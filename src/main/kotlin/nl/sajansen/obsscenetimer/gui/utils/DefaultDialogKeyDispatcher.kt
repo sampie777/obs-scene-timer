@@ -6,7 +6,11 @@ import java.awt.KeyboardFocusManager
 import java.awt.Window
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import javax.swing.JDialog
 import javax.swing.KeyStroke
+import javax.swing.WindowConstants
 
 class DefaultDialogKeyDispatcher(private val frame: Window) : KeyEventDispatcher {
 
@@ -16,6 +20,17 @@ class DefaultDialogKeyDispatcher(private val frame: Window) : KeyEventDispatcher
     private val keyStrokes = HashMap<KeyStroke, (e: KeyEvent) -> Unit>()
 
     init {
+        if (frame is JDialog && frame.defaultCloseOperation == WindowConstants.HIDE_ON_CLOSE) {
+            frame.defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
+        }
+
+        frame.addWindowListener(object : WindowAdapter() {
+            override fun windowClosed(e: WindowEvent) {
+                unregister()
+                frame.removeWindowListener(this)
+            }
+        })
+
         keyEvents[KeyEvent.VK_ESCAPE] = {
             closeWindow()
         }
@@ -25,11 +40,15 @@ class DefaultDialogKeyDispatcher(private val frame: Window) : KeyEventDispatcher
         }
     }
 
-    private fun closeWindow() {
-        frame.dispose()
+    private fun unregister() {
         KeyboardFocusManager
             .getCurrentKeyboardFocusManager()
             .removeKeyEventDispatcher(this)
+    }
+
+    private fun closeWindow() {
+        frame.dispose()
+        unregister()
     }
 
     override fun dispatchKeyEvent(keyEvent: KeyEvent): Boolean {

@@ -18,6 +18,7 @@ object TimerClient {
     private val timerClientSocket = TimerClientSocket({ onConnect() }, { onClose() })
     private var session: Session? = null
     private var reconnecting: Boolean = false
+    private var connectionRetryTimer: Timer? = null
     private var connectionState: ConnectionState = ConnectionState.NOT_CONNECTED
     fun getConnectionState() = connectionState
 
@@ -50,6 +51,11 @@ object TimerClient {
 
     fun disconnect() {
         logger.info("Disconnecting form remote server")
+        connectionRetryTimer?.cancel()
+        connectionRetryTimer?.purge()
+        connectionRetryTimer = null
+        reconnecting = false
+
         try {
             session?.close()
             timerClientSocket.disconnect()
@@ -82,9 +88,20 @@ object TimerClient {
     }
 
     private fun startReconnectingTimeout() {
-        val connectionRetryTimer = Timer()
-        connectionRetryTimer.schedule(object : TimerTask() {
+        if (!Config.remoteSyncClientEnabled) {
+            reconnecting = false
+            return
+        }
+
+        connectionRetryTimer?.cancel()
+        connectionRetryTimer?.purge()
+
+        val timer = Timer(true)
+        connectionRetryTimer = timer
+        timer.schedule(object : TimerTask() {
             override fun run() {
+                timer.cancel()
+                connectionRetryTimer = null
                 reconnecting = true
                 connect("ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}")
             }
@@ -102,6 +119,8 @@ object TimerClient {
 
     private fun onClose() {
         updateConnectionState(ConnectionState.DISCONNECTED)
-        startReconnectingTimeout()
+        if (Config.remoteSyncClientEnabled) {
+            startReconnectingTimeout()
+        }
     }
 }

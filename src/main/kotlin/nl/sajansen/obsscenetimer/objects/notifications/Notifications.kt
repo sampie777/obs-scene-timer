@@ -9,12 +9,16 @@ import javax.swing.JOptionPane
 object Notifications {
     private val logger = LoggerFactory.getLogger(Notifications.toString())
 
+    private const val maxNotifications = 200
     val list: ArrayList<Notification> = ArrayList()
     var unreadNotifications: Int = 0
 
     fun add(notification: Notification, markAsRead: Boolean = false) {
         logger.info("Adding new notification: $notification")
         list.add(notification)
+        while (list.size > maxNotifications) {
+            list.removeAt(0)
+        }
 
         if (!markAsRead) {
             unreadNotifications++

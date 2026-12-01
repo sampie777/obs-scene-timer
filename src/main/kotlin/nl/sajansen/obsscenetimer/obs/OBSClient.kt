@@ -53,6 +53,16 @@ object OBSClient {
             .registerEventListener(CurrentProgramSceneChangedEvent::class.java, OBSClient::onCurrentProgramSceneChanged)
             .autoConnect(true)
 
+        controller?.let { oldController ->
+            try {
+                oldController.disconnect()
+                oldController.stop()
+            } catch (e: Exception) {
+                logger.warn("Failed to stop previous controller: ${e.localizedMessage}")
+            }
+            controller = null
+        }
+
         try {
             controller = builder.build()
         } catch (e: IllegalArgumentException) {
@@ -76,10 +86,13 @@ object OBSClient {
 
         connectionRetryTimer?.cancel()
         connectionRetryTimer?.purge()
+        connectionRetryTimer = null
 
+        val oldController = controller
+        controller = null
         Thread {
-            controller?.disconnect()
-            controller?.stop()
+            oldController?.disconnect()
+            oldController?.stop()
         }.also {
             it.isDaemon = false
             it.start()
@@ -112,9 +125,11 @@ object OBSClient {
             return
         }
 
-        connectionRetryTimer = Timer()
-        connectionRetryTimer?.schedule(object : TimerTask() {
+        val timer = Timer(true)
+        connectionRetryTimer = timer
+        timer.schedule(object : TimerTask() {
             override fun run() {
+                timer.cancel()
                 reconnecting = true
                 connectionRetryTimer = null
                 start()

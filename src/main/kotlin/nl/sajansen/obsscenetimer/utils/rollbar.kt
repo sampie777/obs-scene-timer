@@ -35,7 +35,9 @@ object Rollbar : com.rollbar.notifier.Rollbar(ConfigBuilder.withAccessToken("").
     private fun getAccessToken(): String {
         return try {
             val properties = Properties()
-            properties.load(Rollbar::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/secrets.properties"))
+            Rollbar::class.java.getResourceAsStream("/nl/sajansen/obsscenetimer/secrets.properties").use {
+                properties.load(it)
+            }
             val data = properties.getProperty("rollbarAccessToken")
             Base64.getDecoder().decode(data).decodeToString()
         } catch (t: Throwable) {

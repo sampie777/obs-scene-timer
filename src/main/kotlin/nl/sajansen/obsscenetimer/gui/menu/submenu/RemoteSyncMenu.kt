@@ -37,6 +37,11 @@ class RemoteSyncMenu : JMenu("Remote sync"), RemoteSyncRefreshable {
         initGui()
     }
 
+    override fun removeNotify() {
+        super.removeNotify()
+        RemoteSyncRefreshableRegister.unregister(this)
+    }
+
     private fun initGui() {
         popupMenu.border = BorderFactory.createLineBorder(Theme.get.BORDER_COLOR)
 

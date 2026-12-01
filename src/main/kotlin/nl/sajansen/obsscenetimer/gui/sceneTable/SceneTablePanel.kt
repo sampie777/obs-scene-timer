@@ -57,6 +57,10 @@ class SceneTablePanel : JPanel(), Refreshable {
     }
 
     private fun createSceneTable() {
+        sceneInputs.values.forEach {
+            GUI.unregister(it)
+            GUI.unregister(it.sceneInput)
+        }
         sceneLabels.clear()
         sceneInputs.clear()
 

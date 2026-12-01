@@ -121,9 +121,14 @@ object TimerServer : Server(), Refreshable {
             logger.error("Failed to send timer message to client. ${e.localizedMessage}")
 
             if (retries > 0 && e.message != null && e.message!!.startsWith("Blocking message pending")) {
-                Timer().schedule(timerTask {
-                    logger.info("Retrying sending of message")
-                    sendMessageToClient(it, message, retries - 1)
+                val retryTimer = Timer(true)
+                retryTimer.schedule(timerTask {
+                    try {
+                        logger.info("Retrying sending of message")
+                        sendMessageToClient(it, message, retries - 1)
+                    } finally {
+                        retryTimer.cancel()
+                    }
                 }, 100)
                 return
             }
