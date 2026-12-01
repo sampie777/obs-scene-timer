@@ -67,7 +67,7 @@ class UpdateCheckerTest {
         assertNull(latestVersion)
         assertEquals(1, Notifications.unreadNotifications)
         assertEquals(
-            "Failed to check for updates: invalid JSON response. Please inform the developer of this application. More detailed: java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1 path \$.",
+            "Failed to check for updates: invalid JSON response. Please inform the developer of this application. More detailed: java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1 path \$\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#unexpected-json-structure.",
             Notifications.list.first().message
         )
     }

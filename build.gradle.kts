@@ -23,13 +23,14 @@ kotlin {
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
-    implementation(compose.materialIconsExtended)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.logback.classic)
     implementation(libs.jetty.websocket.server)
+    implementation(libs.jetty.websocket.client)
     implementation(libs.gson)
     implementation(libs.obs.websocket.client) {
         exclude(group = "org.slf4j", module = "slf4j-simple")
@@ -41,8 +42,7 @@ dependencies {
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.mockito.core)
     testImplementation(libs.junit)
-    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.compose.ui.test.junit4)
 }
 
 tasks.processResources {
