@@ -20,6 +20,7 @@ function usage {
        patch                      Release a patch version (0.0.X)
        minor                      Release a minor version (0.X.0)
        major                      Release a major version (X.0.0)
+       build                      Build the executable for the current OS
        setversion <version>       Change version to <version>
        setNextDevelopmentVersion  Bump develop to next development version
        -h, --help                 Show this help message and exit
@@ -379,10 +380,34 @@ function runRelease {
   echo "=========================================="
 }
 
+function buildExecutable {
+  PHASE="PREFLIGHT_CHECKS"
+  echo "==> Running pre-flight checks..."
+  checkRequiredTools
+  checkJavaVersion
+
+  local current_version
+  current_version=$(getCurrentVersion)
+
+  PHASE="BUILD_EXECUTABLE"
+  echo "==> Building executable for version ${current_version}..."
+  ./gradlew packageDistributionForCurrentOS
+
+  PHASE="COMPLETED"
+  echo ""
+  echo "=========================================="
+  echo " Executable build (${current_version}) completed successfully!"
+  echo " Output directory: build/compose/binaries/main/"
+  echo "=========================================="
+}
+
 command="${1:-}"
 case "$command" in
   patch|minor|major)
     runRelease "$command"
+    ;;
+  build)
+    buildExecutable
     ;;
   setNextDevelopmentVersion)
     PHASE="PREFLIGHT_CHECKS"
