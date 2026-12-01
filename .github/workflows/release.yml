@@ -150,5 +150,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.notes.outputs.tag_name }}
-          files: dist/*
+          files: dist/**/*
+          fail_on_unmatched_files: true
           body: ${{ steps.notes.outputs.body }}
