@@ -78,6 +78,8 @@ compose.desktop {
             copyright = "© $appAuthor"
             vendor = "SAJansen"
 
+            modules("jdk.unsupported", "java.management")
+
             windows {
                 iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon.ico"))
                 menuGroup = appName

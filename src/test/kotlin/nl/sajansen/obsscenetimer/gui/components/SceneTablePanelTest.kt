@@ -1,9 +1,15 @@
 package nl.sajansen.obsscenetimer.gui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ScenesUiState
@@ -152,5 +158,39 @@ class SceneTablePanelTest {
         assertEquals(groupedInputBounds.left, shortInputBounds.left, 0.5f)
         assertEquals(groupedInputBounds.right, shortInputBounds.right, 0.5f)
         assertTrue(shortInputBounds.left > rowBounds.left + rowBounds.width / 2f)
+    }
+
+    @Test
+    fun testSplitPaneMaintainsSceneTableWidthInDpOnHiDpi() = runComposeUiTest {
+        val scene = TScene("My Scene Name", timeLimit = 15)
+
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                AppTheme {
+                    Box(modifier = Modifier.size(500.dp, 300.dp)) {
+                        HorizontalSplitPane(
+                            dividerPositionDp = 370,
+                            onDividerPositionChanged = {},
+                            minRightWidth = 100.dp,
+                            leftContent = {
+                                SceneTablePanel(
+                                    state = ScenesUiState(scenes = listOf(scene)),
+                                    modifier = Modifier.fillMaxSize().testTag("split_left_panel"),
+                                )
+                            },
+                            rightContent = {
+                                Box(modifier = Modifier.fillMaxSize())
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        val leftBounds = onNodeWithTag("split_left_panel").fetchSemanticsNode().boundsInRoot
+        assertEquals(740f, leftBounds.width, 1f)
+        onNodeWithText("My Scene Name").assertIsDisplayed()
+        val sceneNameBounds = onNodeWithText("My Scene Name").fetchSemanticsNode().boundsInRoot
+        assertTrue(sceneNameBounds.width > 100f)
     }
 }

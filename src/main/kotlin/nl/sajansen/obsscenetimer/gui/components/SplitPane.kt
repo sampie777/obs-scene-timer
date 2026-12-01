@@ -20,9 +20,9 @@ import kotlin.math.roundToInt
 
 @Composable
 fun HorizontalSplitPane(
-    dividerPositionPx: Int,
+    dividerPositionDp: Int,
     onDividerPositionChanged: (Int) -> Unit,
-    minLeftWidth: Dp = 180.dp,
+    minLeftWidth: Dp = 260.dp,
     minRightWidth: Dp = 200.dp,
     modifier: Modifier = Modifier,
     leftContent: @Composable () -> Unit,
@@ -30,20 +30,20 @@ fun HorizontalSplitPane(
 ) {
     val appColors = LocalAppThemeColors.current
     val density = LocalDensity.current
-    var totalWidthPx by remember { mutableStateOf(900) }
+    var totalWidthDp by remember { mutableStateOf(900.dp) }
+
+    val dividerWidthDp = 6.dp
+    val maxLeftDp = (totalWidthDp - minRightWidth - dividerWidthDp).coerceAtLeast(minLeftWidth)
+    val leftWidthDp = dividerPositionDp.dp.coerceIn(minLeftWidth, maxLeftDp)
 
     val minLeftPx = with(density) { minLeftWidth.toPx() }
-    val minRightPx = with(density) { minRightWidth.toPx() }
-    val dividerWidthDp = 6.dp
-    val dividerWidthPx = with(density) { dividerWidthDp.toPx() }
-
-    val maxLeftPx = (totalWidthPx - minRightPx - dividerWidthPx).coerceAtLeast(minLeftPx)
-    val clampedLeftPx = dividerPositionPx.toFloat().coerceIn(minLeftPx, maxLeftPx)
-    val leftWidthDp = with(density) { clampedLeftPx.toDp() }
+    val maxLeftPx = with(density) { maxLeftDp.toPx() }
+    val clampedLeftPx = with(density) { leftWidthDp.toPx() }
 
     val currentClampedLeftPx by rememberUpdatedState(clampedLeftPx)
     val currentMinLeftPx by rememberUpdatedState(minLeftPx)
     val currentMaxLeftPx by rememberUpdatedState(maxLeftPx)
+    val currentDensity by rememberUpdatedState(density)
     val currentOnDividerPositionChanged by rememberUpdatedState(onDividerPositionChanged)
     var dividerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -52,7 +52,7 @@ fun HorizontalSplitPane(
             .fillMaxSize()
             .onSizeChanged { size ->
                 if (size.width > 0) {
-                    totalWidthPx = size.width
+                    totalWidthDp = with(density) { size.width.toDp() }
                 }
             },
     ) {
@@ -86,15 +86,15 @@ fun HorizontalSplitPane(
                             change.consume()
                             val coords = dividerCoords?.takeIf { it.isAttached }
                             val startRootX = dragStartPointerRootX
-                            val updated = if (coords != null && startRootX != null) {
+                            val updatedPx = if (coords != null && startRootX != null) {
                                 val currentRootX = coords.localToRoot(change.position).x
                                 dragStartDividerPx + (currentRootX - startRootX)
                             } else {
                                 currentClampedLeftPx + dragAmount.x
                             }
-                            currentOnDividerPositionChanged(
-                                updated.coerceIn(currentMinLeftPx, currentMaxLeftPx).roundToInt(),
-                            )
+                            val clampedPx = updatedPx.coerceIn(currentMinLeftPx, currentMaxLeftPx)
+                            val updatedDp = with(currentDensity) { clampedPx.toDp() }.value.roundToInt()
+                            currentOnDividerPositionChanged(updatedDp)
                         },
                     )
                 },

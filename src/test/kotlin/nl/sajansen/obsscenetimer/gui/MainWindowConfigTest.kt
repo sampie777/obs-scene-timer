@@ -41,7 +41,7 @@ class MainWindowConfigTest {
         assertEquals(WindowPosition.Absolute(12.dp, 13.dp), initial.position)
         assertEquals(DpSize(60.dp, 60.dp), initial.size)
         assertEquals(WindowPlacement.Maximized, initial.placement)
-        assertEquals(410, initial.dividerPositionPx)
+        assertEquals(410, initial.dividerPositionDp)
     }
 
     @Test
@@ -56,7 +56,7 @@ class MainWindowConfigTest {
         assertEquals(WindowPosition.Aligned(Alignment.Center), initial.position)
         assertEquals(DpSize(900.dp, 600.dp), initial.size)
         assertEquals(WindowPlacement.Floating, initial.placement)
-        assertEquals(370, initial.dividerPositionPx)
+        assertEquals(370, initial.dividerPositionDp)
     }
 
     @Test
@@ -65,7 +65,7 @@ class MainWindowConfigTest {
             location = Point(51, 52),
             size = Dimension(501, 502),
             placement = WindowPlacement.Floating,
-            dividerPositionPx = 320,
+            dividerPositionDp = 320,
         )
 
         assertEquals(Point(51, 52), Config.mainWindowLocation)
@@ -82,7 +82,7 @@ class MainWindowConfigTest {
             location = Point(8, 9),
             size = Dimension(1920, 1080),
             placement = WindowPlacement.Maximized,
-            dividerPositionPx = 390,
+            dividerPositionDp = 390,
         )
 
         assertEquals(Point(8, 9), Config.mainWindowLocation)

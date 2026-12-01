@@ -44,7 +44,7 @@ data class InitialWindowConfig(
     val size: DpSize,
     val position: WindowPosition,
     val placement: WindowPlacement,
-    val dividerPositionPx: Int,
+    val dividerPositionDp: Int,
 )
 
 object WindowConfigHelper {
@@ -64,14 +64,14 @@ object WindowConfigHelper {
                     y = Config.mainWindowLocation.y.dp,
                 ),
                 placement = placement,
-                dividerPositionPx = if (Config.mainPanelDividerLocation > 0) Config.mainPanelDividerLocation else 370,
+                dividerPositionDp = if (Config.mainPanelDividerLocation > 0) Config.mainPanelDividerLocation else 370,
             )
         } else {
             InitialWindowConfig(
                 size = DpSize(900.dp, 600.dp),
                 position = WindowPosition.Aligned(Alignment.Center),
                 placement = WindowPlacement.Floating,
-                dividerPositionPx = 370,
+                dividerPositionDp = 370,
             )
         }
     }
@@ -80,7 +80,7 @@ object WindowConfigHelper {
         location: Point,
         size: Dimension,
         placement: WindowPlacement,
-        dividerPositionPx: Int,
+        dividerPositionDp: Int,
     ) {
         Config.mainWindowLocation = location
         if (placement == WindowPlacement.Maximized) {
@@ -91,7 +91,7 @@ object WindowConfigHelper {
                 Config.mainWindowSize = size
             }
         }
-        Config.mainPanelDividerLocation = dividerPositionPx
+        Config.mainPanelDividerLocation = dividerPositionDp
     }
 }
 
@@ -185,7 +185,7 @@ fun MainWindow(
         size = initialConfig.size,
         position = initialConfig.position,
     )
-    var dividerPositionPx by remember { mutableStateOf(initialConfig.dividerPositionPx) }
+    var dividerPositionDp by remember { mutableStateOf(initialConfig.dividerPositionDp) }
 
     var showConfigDialog by remember { mutableStateOf(false) }
     var showGroupingDialog by remember { mutableStateOf(false) }
@@ -244,7 +244,7 @@ fun MainWindow(
                     location = awtWindow.location,
                     size = awtWindow.size,
                     placement = composeWindowState.placement,
-                    dividerPositionPx = dividerPositionPx,
+                    dividerPositionDp = dividerPositionDp,
                 )
             }
             onDispose {
@@ -349,8 +349,8 @@ fun MainWindow(
             SyncWindowThemeBackground(awtWindow)
 
             HorizontalSplitPane(
-                dividerPositionPx = dividerPositionPx,
-                onDividerPositionChanged = { dividerPositionPx = it },
+                dividerPositionDp = dividerPositionDp,
+                onDividerPositionChanged = { dividerPositionDp = it },
                 modifier = Modifier.fillMaxSize().background(appColors.background),
                 leftContent = {
                     Column(modifier = Modifier.fillMaxSize()) {

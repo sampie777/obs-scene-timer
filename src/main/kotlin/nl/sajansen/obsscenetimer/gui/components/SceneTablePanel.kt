@@ -73,13 +73,16 @@ fun SceneTablePanel(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 color = appColors.onSurface,
-                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Text(
                 text = "Max duration (sec.)",
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 color = appColors.onSurface,
+                maxLines = 1,
             )
             Spacer(Modifier.width(28.dp))
         }
