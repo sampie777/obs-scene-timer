@@ -5,6 +5,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      force_release:
+        description: 'Force creating a GitHub Release even if not triggered by a v* tag'
+        type: boolean
+        required: false
+        default: false
+      tag_name:
+        description: 'Release tag name when forcing a release (defaults to v<version> from build.gradle.kts)'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -65,7 +76,7 @@ jobs:
   release:
     name: Create GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.force_release)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -85,19 +96,38 @@ jobs:
       - name: Build release notes (max 150 chars)
         id: notes
         shell: bash
+        env:
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          if [ -n "$INPUT_TAG_NAME" ]; then
+            TAG="$INPUT_TAG_NAME"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VERSION=$(sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' build.gradle.kts | head -n 1)
+            if [ -n "$VERSION" ]; then
+              TAG="v${VERSION#v}"
+            else
+              TAG="${GITHUB_REF_NAME}"
+            fi
+          fi
+
+          TARGET_REF="HEAD"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TARGET_REF="${TAG}"
+          fi
+
           NOTES=""
           if [ "$(git cat-file -t "refs/tags/${TAG}" 2>/dev/null)" = "tag" ]; then
             NOTES=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG}" | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')
           fi
 
           if [ -z "$NOTES" ]; then
-            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TARGET_REF}^" 2>/dev/null || true)
             if [ -n "$PREV_TAG" ]; then
-              RANGE="${PREV_TAG}..${TAG}"
+              RANGE="${PREV_TAG}..${TARGET_REF}"
             else
-              RANGE="${TAG}"
+              RANGE="${TARGET_REF}"
             fi
             NOTES=$(git log "$RANGE" --no-merges --format='%s' \
               | grep -Ev '^(version release:|next development version)' \
@@ -113,10 +143,12 @@ jobs:
             NOTES="${NOTES:0:147}..."
           fi
 
+          printf 'tag_name=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
           printf 'body=%s\n' "$NOTES" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.notes.outputs.tag_name }}
           files: dist/*
           body: ${{ steps.notes.outputs.body }}
