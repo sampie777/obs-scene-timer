@@ -129,8 +129,8 @@ object AppState {
             getTimeAsClock(remaining)
         }
         val shouldFlash = timerState == TimerState.APPROACHING &&
-            Config.timerFlashForRemainingTimeLessThan > 0 &&
-            remaining <= Config.timerFlashForRemainingTimeLessThan
+                Config.timerFlashForRemainingTimeLessThan > 0 &&
+                remaining <= Config.timerFlashForRemainingTimeLessThan
 
         _timerState.update { current ->
             current.copy(

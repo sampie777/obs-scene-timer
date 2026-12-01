@@ -221,7 +221,11 @@ object ObsSceneProcessor {
         scene.sources.add(TSource(name = item.sourceName, kind = item.inputKind))
     }
 
-    fun loadSourceSettingsForScene(scene: TScene, forceAutoCalculation: Boolean = false, callback: (() -> Unit)? = null): Boolean {
+    fun loadSourceSettingsForScene(
+        scene: TScene,
+        forceAutoCalculation: Boolean = false,
+        callback: (() -> Unit)? = null
+    ): Boolean {
         if (!forceAutoCalculation && !Config.autoCalculateSceneLimitsBySources) {
             logger.info("Auto calculation of scene time limits by source files is disabled")
             callback?.invokeWithCatch(logger, { "Failed to invoke callback when skipping loadSourceSettingsForScene" })
@@ -230,7 +234,9 @@ object ObsSceneProcessor {
 
         if (!isAddressLocalhost(Config.obsHost)) {
             logger.info("Not going to try to get the video lengths, because the source files are probably running on another computer")
-            callback?.invokeWithCatch(logger, { "Failed to invoke callback when skipping loadSourceSettingsForAllScenes" })
+            callback?.invokeWithCatch(
+                logger,
+                { "Failed to invoke callback when skipping loadSourceSettingsForAllScenes" })
             return false
         }
 
@@ -258,17 +264,25 @@ object ObsSceneProcessor {
                     "OBS"
                 )
 
-                callback?.invokeWithCatch(logger, { "Failed to invoke callback after loadSourceSettingsForSource failed" })
+                callback?.invokeWithCatch(
+                    logger,
+                    { "Failed to invoke callback after loadSourceSettingsForSource failed" })
             } catch (t: Throwable) {
                 logger.error("Failed to load scene item sources settings for item '${source.name}'. ${t.localizedMessage}")
-                Rollbar.error(t, mapOf("source" to source), "Failed to load scene item sources settings for item '${source.name}'")
+                Rollbar.error(
+                    t,
+                    mapOf("source" to source),
+                    "Failed to load scene item sources settings for item '${source.name}'"
+                )
                 t.printStackTrace()
                 Notifications.add(
                     "Could not process scene item sources settings for item '${source.name}': ${t.localizedMessage}",
                     "OBS"
                 )
 
-                callback?.invokeWithCatch(logger, { "Failed to invoke callback after loadSourceSettingsForSource failed" })
+                callback?.invokeWithCatch(
+                    logger,
+                    { "Failed to invoke callback after loadSourceSettingsForSource failed" })
             }
         }
         return true
@@ -306,7 +320,11 @@ object ObsSceneProcessor {
         }
     }
 
-    fun processGetInputSettingsResponse(source: TSource, response: GetInputSettingsResponse, callback: (() -> Unit)? = null) {
+    fun processGetInputSettingsResponse(
+        source: TSource,
+        response: GetInputSettingsResponse,
+        callback: (() -> Unit)? = null
+    ) {
         logger.info("Processing received source settings for source '${source.name}'.")
 
         if (response.inputSettings.has("local_file")) {

@@ -91,7 +91,8 @@ class ObsSceneProcessorTest {
 
     @Test
     fun testGetSourceLengthForMediaSourceWithValidSource() {
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "Media source 1", kind = "ffmpeg_source")
         source.file = TVideoFile(name = filename)
 
@@ -104,7 +105,8 @@ class ObsSceneProcessorTest {
 
     @Test
     fun testGetSourceLengthForVLCSourceWithValidSource() {
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "VLC source 1", kind = "vlc_source")
         source.playlist = TPlayList(listOf(TVideoFile(name = filename)))
 
@@ -118,7 +120,8 @@ class ObsSceneProcessorTest {
     @Test
     fun testGetSourceLengthForVLCSourceWithMultipleFilesAndChooseLongest() {
         Config.sumVlcPlaylistSourceLengths = false
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "VLC source 1", kind = "vlc_source")
         source.playlist = TPlayList(
             listOf(
@@ -137,7 +140,8 @@ class ObsSceneProcessorTest {
     @Test
     fun testGetSourceLengthForVLCSourceWithMultipleFilesAndSumVideos() {
         Config.sumVlcPlaylistSourceLengths = true
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "VLC source 1", kind = "vlc_source")
         source.playlist = TPlayList(
             listOf(
@@ -206,7 +210,8 @@ class ObsSceneProcessorTest {
 
     @Test
     fun testAssignSourceSettingsFromOBSResponseWithVLCSource() {
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "VLC source 1", kind = "vlc_source")
 
         val responsePlaylistEntry = JsonObject()
@@ -231,7 +236,8 @@ class ObsSceneProcessorTest {
 
     @Test
     fun testAssignSourceSettingsFromOBSResponseWithFFMPEGSource() {
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
         val source = TSource(name = "Media source 1", kind = "ffmpeg_source")
         val response = GetInputSettingsResponseMock(
             inputKind = "ffmpeg_source",

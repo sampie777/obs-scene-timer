@@ -109,7 +109,8 @@ class WindowTitleTest {
 
     @Test
     fun testTitleWithDuplicateVariables() {
-        Config.mainWindowTitle = "Title variables: {${WindowTitle.SCENE_NAME}} - {${WindowTitle.SCENE_NAME}} - {${WindowTitle.TIMER_ELAPSED}}"
+        Config.mainWindowTitle =
+            "Title variables: {${WindowTitle.SCENE_NAME}} - {${WindowTitle.SCENE_NAME}} - {${WindowTitle.TIMER_ELAPSED}}"
         OBSState.currentScene = TScene("Scene 1")
         OBSSceneTimer.stop()
         OBSSceneTimer.resetValue()

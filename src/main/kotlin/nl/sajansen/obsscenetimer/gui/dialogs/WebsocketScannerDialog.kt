@@ -176,7 +176,7 @@ fun WebsocketScannerDialogContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Click scan to scan the local network for any open OBS websockets. " +
-                "The scanner will scan all available IP addresses matching 192.168.*.* on port 4455.",
+                    "The scanner will scan all available IP addresses matching 192.168.*.* on port 4455.",
             fontSize = 13.sp,
             color = appColors.mutedText,
         )
@@ -198,9 +198,27 @@ fun WebsocketScannerDialogContent(
                     .background(appColors.surfaceVariant.copy(alpha = 0.6f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text("Name", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(1.4f))
-                Text("Address", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(1f))
-                Text("Port", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(0.6f))
+                Text(
+                    "Name",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = appColors.onSurface,
+                    modifier = Modifier.weight(1.4f)
+                )
+                Text(
+                    "Address",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = appColors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "Port",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = appColors.onSurface,
+                    modifier = Modifier.weight(0.6f)
+                )
             }
             HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
 
@@ -214,9 +232,19 @@ fun WebsocketScannerDialogContent(
                             .clickable { onSelectRow(index) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Text(result.hostName ?: "", fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(1.4f))
+                        Text(
+                            result.hostName ?: "",
+                            fontSize = 13.sp,
+                            color = appColors.onSurface,
+                            modifier = Modifier.weight(1.4f)
+                        )
                         Text(result.ip, fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(1f))
-                        Text(result.port.toString(), fontSize = 13.sp, color = appColors.onSurface, modifier = Modifier.weight(0.6f))
+                        Text(
+                            result.port.toString(),
+                            fontSize = 13.sp,
+                            color = appColors.onSurface,
+                            modifier = Modifier.weight(0.6f)
+                        )
                     }
                     HorizontalDivider(color = appColors.border.copy(alpha = 0.2f))
                 }

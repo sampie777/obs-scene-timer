@@ -74,7 +74,10 @@ class WebsocketScanner(
         return networkIpAddresses
     }
 
-    private fun scanIpAddresses(es: ExecutorService, localNetworkIpAddresses: List<String>): ArrayList<Future<ScanResult>> {
+    private fun scanIpAddresses(
+        es: ExecutorService,
+        localNetworkIpAddresses: List<String>
+    ): ArrayList<Future<ScanResult>> {
         val scanResultFutures: ArrayList<Future<ScanResult>> = ArrayList()
 
         // Try localhost first

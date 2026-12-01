@@ -96,7 +96,11 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             null
         } catch (t: Throwable) {
             logger.error("Failed to retrieve latest application version: invalid response. ${t.localizedMessage}")
-            Rollbar.error(t, mapOf("jsonResponse" to jsonResponse), "Failed to retrieve latest application version: invalid response")
+            Rollbar.error(
+                t,
+                mapOf("jsonResponse" to jsonResponse),
+                "Failed to retrieve latest application version: invalid response"
+            )
             t.printStackTrace()
             Notifications.add(
                 "Failed to check for updates: invalid response. " +
@@ -112,7 +116,11 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             urlProvider.readText(ApplicationInfo.latestVersionsUrl)
         } catch (e: MalformedURLException) {
             logger.error("Failed to retrieve latest application version: invalid URL: '${ApplicationInfo.latestVersionsUrl}'. ${e.localizedMessage}")
-            Rollbar.error(e, mapOf("url" to ApplicationInfo.latestVersionsUrl), "Failed to retrieve latest application version: invalid URL.")
+            Rollbar.error(
+                e,
+                mapOf("url" to ApplicationInfo.latestVersionsUrl),
+                "Failed to retrieve latest application version: invalid URL."
+            )
             e.printStackTrace()
             Notifications.add(
                 "Failed to check for updates: invalid URL. " +
@@ -129,7 +137,11 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             null
         } catch (t: Throwable) {
             logger.error("Failed to retrieve latest application version. ${t.localizedMessage}")
-            Rollbar.error(t, mapOf("url" to ApplicationInfo.latestVersionsUrl), "Failed to retrieve latest application version")
+            Rollbar.error(
+                t,
+                mapOf("url" to ApplicationInfo.latestVersionsUrl),
+                "Failed to retrieve latest application version"
+            )
             t.printStackTrace()
             null
         }

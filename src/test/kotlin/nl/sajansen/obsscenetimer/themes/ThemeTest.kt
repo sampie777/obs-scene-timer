@@ -86,7 +86,7 @@ class ThemeTest {
 
     @Test
     fun testGetThemeTimerColorIfDefaultSpecifiedInConfig() {
-        Config.timerBackgroundColor = Color(230,230,230)
+        Config.timerBackgroundColor = Color(230, 230, 230)
         Config.approachingLimitColor = Color.ORANGE
         Config.exceededLimitColor = Color.RED
 

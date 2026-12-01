@@ -11,13 +11,7 @@ import org.bridj.ann.Library
 import org.bridj.jawt.JAWTUtils
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import javax.swing.BorderFactory
-import javax.swing.JMenu
-import javax.swing.JMenuBar
-import javax.swing.JMenuItem
-import javax.swing.JSeparator
-import javax.swing.RootPaneContainer
-import javax.swing.UIManager
+import javax.swing.*
 import java.awt.Color as AwtColor
 import java.awt.Component as AwtComponent
 import java.awt.Window as AwtWindow
@@ -261,11 +255,13 @@ private fun applyMenuComponentTheme(
                 applyMenuComponentTheme(child, backgroundColor, foregroundColor, borderColor)
             }
         }
+
         is JMenuItem -> {
             component.isOpaque = true
             component.background = backgroundColor
             component.foreground = foregroundColor
         }
+
         is JSeparator -> {
             component.background = backgroundColor
             component.foreground = borderColor
@@ -339,7 +335,7 @@ internal fun applyWindowThemeBackground(
         }
         if (isMacOs()) {
             val transparentTitleBar = isDark &&
-                System.getProperty("apple.awt.application.appearance") == "NSAppearanceNameDarkAqua"
+                    System.getProperty("apple.awt.application.appearance") == "NSAppearanceNameDarkAqua"
             if (rootPane.getClientProperty("apple.awt.transparentTitleBar") != transparentTitleBar) {
                 rootPane.putClientProperty("apple.awt.transparentTitleBar", transparentTitleBar)
             }
@@ -383,7 +379,15 @@ fun SyncWindowThemeBackground(window: AwtWindow) {
         )
     }
 
-    DisposableEffect(window, awtBackground, awtForeground, awtBorder, awtMenuBarBorder, awtSelectionBackground, isDark) {
+    DisposableEffect(
+        window,
+        awtBackground,
+        awtForeground,
+        awtBorder,
+        awtMenuBarBorder,
+        awtSelectionBackground,
+        isDark
+    ) {
         val listener = object : WindowAdapter() {
             override fun windowOpened(e: WindowEvent) {
                 applyWindowThemeBackground(

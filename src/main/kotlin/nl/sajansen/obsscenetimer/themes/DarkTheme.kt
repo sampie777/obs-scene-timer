@@ -26,6 +26,7 @@ open class DarkTheme : BaseTheme() {
     override val TIMER_EXCEEDED_FONT_COLOR = Color(51, 51, 51)
     override val TIMER_EXCEEDED_BACKGROUND_COLOR = Color(255, 0, 0)
 
-    override val NOTIFICATIONS_BUTTON_ICON_DEFAULT = "/nl/sajansen/obsscenetimer/notification-bell-empty-inverted-24.png"
-    override val NOTIFICATIONS_BUTTON_ICON_ALERT ="/nl/sajansen/obsscenetimer/notification-bell-yellow-inverted-24.png"
+    override val NOTIFICATIONS_BUTTON_ICON_DEFAULT =
+        "/nl/sajansen/obsscenetimer/notification-bell-empty-inverted-24.png"
+    override val NOTIFICATIONS_BUTTON_ICON_ALERT = "/nl/sajansen/obsscenetimer/notification-bell-yellow-inverted-24.png"
 }

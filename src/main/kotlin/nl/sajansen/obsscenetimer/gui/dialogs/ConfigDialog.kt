@@ -132,7 +132,7 @@ class ConfigFormState {
             label = "Window title",
             allowEmpty = true,
             tooltip = "You can make use of these variables: " +
-                WindowTitle.variables().joinToString(", ") { WindowTitle.VARIABLE_IDENTIFIER.format(it) },
+                    WindowTitle.variables().joinToString(", ") { WindowTitle.VARIABLE_IDENTIFIER.format(it) },
         ),
         ConfigFieldItem.Header("Timer styling"),
         ConfigFieldItem.IntField(
@@ -214,6 +214,7 @@ class ConfigFormState {
                 is ConfigFieldItem.StringField -> {
                     stringValues[item.key] = (Config.get(item.key) as? String) ?: ""
                 }
+
                 is ConfigFieldItem.IntField -> {
                     val value = Config.get(item.key) as? Int
                     if (value != null && ((item.min != null && value < item.min) || (item.max != null && value > item.max))) {
@@ -221,6 +222,7 @@ class ConfigFormState {
                     }
                     stringValues[item.key] = value?.toString() ?: ""
                 }
+
                 is ConfigFieldItem.LongField -> {
                     val value = (Config.get(item.key) as? Number)?.toLong()
                     if (value != null && ((item.min != null && value < item.min) || (item.max != null && value > item.max))) {
@@ -228,9 +230,11 @@ class ConfigFormState {
                     }
                     stringValues[item.key] = value?.toString() ?: ""
                 }
+
                 is ConfigFieldItem.BooleanField -> {
                     boolValues[item.key] = (Config.get(item.key) as? Boolean) ?: false
                 }
+
                 is ConfigFieldItem.ThemeField -> {
                     stringValues[item.key] = (Config.get(item.key) as? String) ?: "LightTheme"
                 }
@@ -257,6 +261,7 @@ class ConfigFormState {
                         errors.add("Value for '${item.label}' may not be empty")
                     }
                 }
+
                 is ConfigFieldItem.IntField -> {
                     val raw = stringValues[item.key] ?: ""
                     val parsed = raw.toIntOrNull()
@@ -271,6 +276,7 @@ class ConfigFormState {
                         }
                     }
                 }
+
                 is ConfigFieldItem.LongField -> {
                     val raw = stringValues[item.key] ?: ""
                     val parsed = raw.toLongOrNull()
@@ -285,6 +291,7 @@ class ConfigFormState {
                         }
                     }
                 }
+
                 is ConfigFieldItem.BooleanField -> Unit
                 is ConfigFieldItem.ThemeField -> {
                     val value = stringValues[item.key] ?: ""
@@ -313,21 +320,25 @@ class ConfigFormState {
                     item.onSave?.invoke(value)
                     Config.set(item.key, value)
                 }
+
                 is ConfigFieldItem.IntField -> {
                     val value = stringValues[item.key]!!.toInt()
                     item.onSave?.invoke(value)
                     Config.set(item.key, value)
                 }
+
                 is ConfigFieldItem.LongField -> {
                     val value = stringValues[item.key]!!.toLong()
                     item.onSave?.invoke(value)
                     Config.set(item.key, value)
                 }
+
                 is ConfigFieldItem.BooleanField -> {
                     val value = boolValues[item.key] ?: false
                     item.onSave?.invoke(value)
                     Config.set(item.key, value)
                 }
+
                 is ConfigFieldItem.ThemeField -> {
                     val value = stringValues[item.key] ?: "LightTheme"
                     Config.set(item.key, value)
@@ -421,6 +432,7 @@ fun ConfigDialogContent(
                         )
                         HorizontalDivider(color = appColors.border.copy(alpha = 0.5f))
                     }
+
                     is ConfigFieldItem.StringField -> {
                         ConfigTextRow(
                             label = item.label,
@@ -429,6 +441,7 @@ fun ConfigDialogContent(
                             tooltip = item.tooltip,
                         )
                     }
+
                     is ConfigFieldItem.IntField -> {
                         ConfigTextRow(
                             label = item.label,
@@ -436,6 +449,7 @@ fun ConfigDialogContent(
                             onValueChange = { formState.stringValues[item.key] = it },
                         )
                     }
+
                     is ConfigFieldItem.LongField -> {
                         ConfigTextRow(
                             label = item.label,
@@ -443,6 +457,7 @@ fun ConfigDialogContent(
                             onValueChange = { formState.stringValues[item.key] = it },
                         )
                     }
+
                     is ConfigFieldItem.BooleanField -> {
                         ConfigSwitchRow(
                             label = item.label,
@@ -451,6 +466,7 @@ fun ConfigDialogContent(
                             tooltip = item.tooltip,
                         )
                     }
+
                     is ConfigFieldItem.ThemeField -> {
                         ConfigThemeDropdownRow(
                             label = item.label,

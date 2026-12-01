@@ -69,7 +69,7 @@ object Theme {
         }
 
         // Compare config color with the default color
-        if (Config.timerBackgroundColor != Color(230,230,230)) {
+        if (Config.timerBackgroundColor != Color(230, 230, 230)) {
             return Config.timerBackgroundColor!!
         }
 

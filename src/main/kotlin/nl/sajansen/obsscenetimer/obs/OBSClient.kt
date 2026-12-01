@@ -31,7 +31,8 @@ object OBSClient {
         isRunning = true
 
         logger.info("Connecting to OBS on: ws://${Config.obsHost}:${Config.obsPort}")
-        OBSState.connectionStatus = if (!reconnecting) OBSConnectionStatus.CONNECTING else OBSConnectionStatus.RECONNECTING
+        OBSState.connectionStatus =
+            if (!reconnecting) OBSConnectionStatus.CONNECTING else OBSConnectionStatus.RECONNECTING
         AppState.refreshOBSStatus()
 
         val obsPassword: String? = Config.obsPassword.ifEmpty { null }
@@ -66,13 +67,21 @@ object OBSClient {
             controller = builder.build()
         } catch (e: IllegalArgumentException) {
             if (!arrayOf("Host or Port are invalid", "Password is required").contains(e.message)) {
-                Rollbar.error(e, mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort), "Failed to create controller")
+                Rollbar.error(
+                    e,
+                    mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort),
+                    "Failed to create controller"
+                )
             }
             logger.error("Failed to create controller. ${e.localizedMessage}")
             processFailedConnection("Could not connect to OBS: ${e.localizedMessage}", reconnect = false)
         } catch (e: Exception) {
             logger.error("Failed to create controller. ${e.localizedMessage}")
-            Rollbar.error(e, mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort), "Failed to create controller")
+            Rollbar.error(
+                e,
+                mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort),
+                "Failed to create controller"
+            )
             processFailedConnection("Could not connect to OBS: ${e.localizedMessage}", reconnect = false)
         }
     }

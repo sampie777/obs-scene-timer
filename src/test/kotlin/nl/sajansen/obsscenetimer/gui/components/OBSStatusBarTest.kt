@@ -17,14 +17,32 @@ class OBSStatusBarTest {
 
     @Test
     fun testObsStatusFormatting() {
-        assertEquals("Unknown", formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.UNKNOWN)))
+        assertEquals(
+            "Unknown",
+            formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.UNKNOWN))
+        )
         assertEquals(
             "Connecting to localhost:4455...",
-            formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.CONNECTING, obsHost = "localhost", obsPort = 4455)),
+            formatObsStatusRepresentation(
+                StatusUiState(
+                    obsConnectionStatus = OBSConnectionStatus.CONNECTING,
+                    obsHost = "localhost",
+                    obsPort = 4455
+                )
+            ),
         )
-        assertEquals("Connected", formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.CONNECTED)))
-        assertEquals("Disconnected", formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.DISCONNECTED)))
-        assertEquals("Connection failed!", formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.CONNECTION_FAILED)))
+        assertEquals(
+            "Connected",
+            formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.CONNECTED))
+        )
+        assertEquals(
+            "Disconnected",
+            formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.DISCONNECTED))
+        )
+        assertEquals(
+            "Connection failed!",
+            formatObsStatusRepresentation(StatusUiState(obsConnectionStatus = OBSConnectionStatus.CONNECTION_FAILED))
+        )
         assertEquals(
             "Loading scenes...",
             formatObsStatusRepresentation(

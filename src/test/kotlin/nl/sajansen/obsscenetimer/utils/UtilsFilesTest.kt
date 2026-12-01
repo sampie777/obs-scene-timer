@@ -15,7 +15,8 @@ class UtilsFilesTest {
 
     @Test
     fun testGetVideoLength() {
-        val filename = File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
 
         assertEquals(2, getVideoLength(filename))
     }

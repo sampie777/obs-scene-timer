@@ -74,7 +74,11 @@ class TimerClientSocket(
             session!!.remote.sendString(message)
         } catch (e: Exception) {
             logger.error("Failed to send message to timer server. ${e.localizedMessage}")
-            Rollbar.error(e, mapOf("message" to message, "session" to session, "remote" to session?.remote), "Failed to send message to timer server")
+            Rollbar.error(
+                e,
+                mapOf("message" to message, "session" to session, "remote" to session?.remote),
+                "Failed to send message to timer server"
+            )
             e.printStackTrace()
         }
     }

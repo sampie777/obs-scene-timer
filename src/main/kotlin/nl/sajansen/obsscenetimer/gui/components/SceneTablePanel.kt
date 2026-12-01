@@ -209,11 +209,13 @@ private fun SceneTableRow(
                                 inputText = SceneDurationHelper.formatDuration(scene)
                                 true
                             }
+
                             Key.DirectionDown -> {
                                 SceneDurationHelper.stepTimeLimit(scene, -1)
                                 inputText = SceneDurationHelper.formatDuration(scene)
                                 true
                             }
+
                             else -> false
                         }
                     } else {
@@ -263,9 +265,10 @@ private fun SceneSourceStatusSlot(
                     }
                 }
             }
+
             state.clientActivityStatus == OBSClientStatus.LOADING_SCENES ||
-                state.clientActivityStatus == OBSClientStatus.LOADING_SCENE_SOURCES ||
-                scene.someSourceTimesAreLoading() -> {
+                    state.clientActivityStatus == OBSClientStatus.LOADING_SCENE_SOURCES ||
+                    scene.someSourceTimesAreLoading() -> {
                 AppTooltip(text = "Calculating media length...") {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp).testTag("scene_loading_${scene.name}"),
@@ -274,6 +277,7 @@ private fun SceneSourceStatusSlot(
                     )
                 }
             }
+
             else -> {
                 AppTooltip(text = "Scene's items not loaded") {
                     Icon(

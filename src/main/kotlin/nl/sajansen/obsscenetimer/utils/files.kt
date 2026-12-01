@@ -16,10 +16,12 @@ fun getReadableFileSize(file: File): String {
             val fileSize = file.length().toDouble() / (1024 * 1024)
             String.format("%.2f MB", fileSize)
         }
+
         file.length() > 1024 -> {
             val fileSize = file.length().toDouble() / 1024
             String.format("%.2f kB", fileSize)
         }
+
         else -> {
             String.format("%d bytes", file.length())
         }

@@ -28,5 +28,5 @@ abstract class BaseTheme {
     open val TIMER_EXCEEDED_BACKGROUND_COLOR = Color.RED
 
     open val NOTIFICATIONS_BUTTON_ICON_DEFAULT = "/nl/sajansen/obsscenetimer/notification-bell-empty-24.png"
-    open val NOTIFICATIONS_BUTTON_ICON_ALERT ="/nl/sajansen/obsscenetimer/notification-bell-yellow-24.png"
+    open val NOTIFICATIONS_BUTTON_ICON_ALERT = "/nl/sajansen/obsscenetimer/notification-bell-yellow-24.png"
 }

@@ -104,7 +104,11 @@ object Config {
 
             if (e.message == null || !e.message!!.contains("Operation not permitted")) {
                 Rollbar.error(
-                    e, mapOf("properties" to PropertyLoader.getUserProperties().toString(), "file" to PropertyLoader.getPropertiesFile().absolutePath),
+                    e,
+                    mapOf(
+                        "properties" to PropertyLoader.getUserProperties().toString(),
+                        "file" to PropertyLoader.getPropertiesFile().absolutePath
+                    ),
                     "Failed to save Config"
                 )
             }
@@ -114,7 +118,11 @@ object Config {
         } catch (e: Exception) {
             logger.error("Failed to save Config. ${e.localizedMessage}")
             Rollbar.error(
-                e, mapOf("properties" to PropertyLoader.getUserProperties().toString(), "file" to PropertyLoader.getPropertiesFile().absolutePath),
+                e,
+                mapOf(
+                    "properties" to PropertyLoader.getUserProperties().toString(),
+                    "file" to PropertyLoader.getPropertiesFile().absolutePath
+                ),
                 "Failed to save Config"
             )
             e.printStackTrace()
