@@ -4,7 +4,7 @@ import nl.sajansen.obsscenetimer.ApplicationInfo
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.resetConfig
 import org.junit.Test
-import org.mockito.Matchers.anyString
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import java.net.MalformedURLException

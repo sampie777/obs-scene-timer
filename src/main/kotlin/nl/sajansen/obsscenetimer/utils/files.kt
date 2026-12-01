@@ -1,6 +1,11 @@
 package nl.sajansen.obsscenetimer.utils
 
-import com.xuggle.xuggler.IContainer
+import org.bytedeco.ffmpeg.avformat.AVFormatContext
+import org.bytedeco.ffmpeg.global.avformat.avformat_close_input
+import org.bytedeco.ffmpeg.global.avformat.avformat_find_stream_info
+import org.bytedeco.ffmpeg.global.avformat.avformat_open_input
+import org.bytedeco.ffmpeg.global.avutil.AV_NOPTS_VALUE
+import org.bytedeco.javacpp.PointerPointer
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -58,11 +63,30 @@ fun getVideoLength(filename: String): Long {
 
     logger.info("Getting duration of: $filename")
 
-    val container = IContainer.make()
-    container.open(filename, IContainer.Type.READ, null)
-    val duration = TimeUnit.MICROSECONDS.toSeconds(container.duration)
-    container.close()
-    logger.info("Duration is: $duration for $filename")
+    val fmtCtx = AVFormatContext(null)
+    try {
+        val openRet = avformat_open_input(fmtCtx, filename, null, null)
+        if (openRet < 0) {
+            throw RuntimeException("Failed to open media file '$filename': error $openRet")
+        }
 
-    return duration
+        val infoRet = avformat_find_stream_info(fmtCtx, null as PointerPointer<*>?)
+        if (infoRet < 0) {
+            throw RuntimeException("Failed to find stream info for '$filename': error $infoRet")
+        }
+
+        val rawDuration = fmtCtx.duration()
+        val duration = if (rawDuration != AV_NOPTS_VALUE) {
+            TimeUnit.MICROSECONDS.toSeconds(rawDuration)
+        } else {
+            0L
+        }
+        logger.info("Duration is: $duration for $filename")
+
+        return duration
+    } finally {
+        if (!fmtCtx.isNull) {
+            avformat_close_input(fmtCtx)
+        }
+    }
 }
