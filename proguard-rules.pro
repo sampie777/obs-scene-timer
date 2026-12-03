@@ -28,9 +28,11 @@
 # OBS WebSocket client (Gson DTOs and reflection)
 -keep class io.obswebsocket.** { *; }
 
-# BridJ & native Windows APIs
+# JNA & native Windows APIs
 -keep class nl.sajansen.obsscenetimer.themes.WindowsDwmApi { *; }
--keep class org.bridj.** { *; }
+-keep class nl.sajansen.obsscenetimer.themes.WindowsDwmApi$** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.Library { *; }
 
 # JavaCPP & FFmpeg JNI/native bindings
 -keep class org.bytedeco.** { *; }
@@ -42,7 +44,7 @@
 
 # Suppress harmless warnings from optional/platform-specific dependencies
 -dontwarn org.bytedeco.**
--dontwarn org.bridj.**
+-dontwarn com.sun.jna.**
 -dontwarn org.eclipse.jetty.**
 -dontwarn com.rollbar.**
 -dontwarn ch.qos.logback.**

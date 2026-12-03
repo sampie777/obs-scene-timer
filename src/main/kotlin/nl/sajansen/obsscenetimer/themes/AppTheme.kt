@@ -5,10 +5,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
-import org.bridj.BridJ
-import org.bridj.Pointer
-import org.bridj.ann.Library
-import org.bridj.jawt.JAWTUtils
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.ptr.IntByReference
+import com.sun.jna.win32.StdCallLibrary
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import javax.swing.*
@@ -66,23 +66,11 @@ fun buildAppThemeColors(baseTheme: BaseTheme = Theme.get, isDark: Boolean = Them
         link = baseTheme.LINK_FONT_COLOR.toComposeColor(),
         warning = baseTheme.WARNING_FONT_COLOR.toComposeColor(),
         selectionBackground = baseTheme.LIST_SELECTION_BACKGROUND_COLOR.toComposeColor(),
-        timerNeutralBackground = if (baseTheme === Theme.get) {
-            Theme.getTimerDefaultBackgroundColor().toComposeColor()
-        } else {
-            baseTheme.BACKGROUND_COLOR.toComposeColor()
-        },
+        timerNeutralBackground = baseTheme.BACKGROUND_COLOR.toComposeColor(),
         timerNeutralForeground = baseTheme.FONT_COLOR.toComposeColor(),
-        timerApproachingBackground = if (baseTheme === Theme.get) {
-            Theme.getTimerApproachingBackgroundColor().toComposeColor()
-        } else {
-            baseTheme.TIMER_APPROACHING_BACKGROUND_COLOR.toComposeColor()
-        },
+        timerApproachingBackground = baseTheme.TIMER_APPROACHING_BACKGROUND_COLOR.toComposeColor(),
         timerApproachingForeground = baseTheme.TIMER_APPROACHING_FONT_COLOR.toComposeColor(),
-        timerExceededBackground = if (baseTheme === Theme.get) {
-            Theme.getTimerExceededBackgroundColor().toComposeColor()
-        } else {
-            baseTheme.TIMER_EXCEEDED_BACKGROUND_COLOR.toComposeColor()
-        },
+        timerExceededBackground = baseTheme.TIMER_EXCEEDED_BACKGROUND_COLOR.toComposeColor(),
         timerExceededForeground = baseTheme.TIMER_EXCEEDED_FONT_COLOR.toComposeColor(),
         notificationAlert = Color(0xFFEAB308),
     )
@@ -156,19 +144,19 @@ fun applyMacOsApplicationAppearance(isDark: Boolean) {
     System.setProperty("apple.awt.application.appearance", appearance)
 }
 
-@Library("dwmapi")
-internal object WindowsDwmApi {
-    init {
-        BridJ.register(WindowsDwmApi::class.java)
-    }
-
-    @JvmStatic
-    external fun DwmSetWindowAttribute(
-        hwnd: Pointer<*>?,
+internal interface WindowsDwmApi : StdCallLibrary {
+    fun DwmSetWindowAttribute(
+        hwnd: Pointer,
         dwAttribute: Int,
-        pvAttribute: Pointer<Int>?,
+        pvAttribute: IntByReference,
         cbAttribute: Int,
     ): Int
+
+    companion object {
+        val INSTANCE: WindowsDwmApi by lazy {
+            Native.load("dwmapi", WindowsDwmApi::class.java)
+        }
+    }
 }
 
 internal object WindowsDwmTheme {
@@ -187,47 +175,40 @@ internal object WindowsDwmTheme {
         if (!isWindows() || !window.isDisplayable) return
 
         try {
-            val hwndVal = JAWTUtils.getNativePeerHandle(window)
-            if (hwndVal == 0L) return
+            val hwnd = Native.getWindowPointer(window)
+            if (Pointer.nativeValue(hwnd) == 0L) return
 
-            @Suppress("DEPRECATION")
-            val hwnd = Pointer.pointerToAddress(hwndVal)
-            val valuePtr = Pointer.allocateInt()
-            try {
-                valuePtr.setInt(if (isDark) 1 else 0)
-                val darkResult = WindowsDwmApi.DwmSetWindowAttribute(
+            val valueRef = IntByReference(if (isDark) 1 else 0)
+            val darkResult = WindowsDwmApi.INSTANCE.DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                valueRef,
+                Int.SIZE_BYTES,
+            )
+            if (darkResult != 0) {
+                WindowsDwmApi.INSTANCE.DwmSetWindowAttribute(
                     hwnd,
-                    DWMWA_USE_IMMERSIVE_DARK_MODE,
-                    valuePtr,
+                    DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+                    valueRef,
                     Int.SIZE_BYTES,
                 )
-                if (darkResult != 0) {
-                    WindowsDwmApi.DwmSetWindowAttribute(
-                        hwnd,
-                        DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
-                        valuePtr,
-                        Int.SIZE_BYTES,
-                    )
-                }
-
-                valuePtr.setInt(if (isDark) toColorRef(backgroundColor) else DWMWA_COLOR_DEFAULT)
-                WindowsDwmApi.DwmSetWindowAttribute(
-                    hwnd,
-                    DWMWA_CAPTION_COLOR,
-                    valuePtr,
-                    Int.SIZE_BYTES,
-                )
-
-                valuePtr.setInt(if (isDark) toColorRef(borderColor) else DWMWA_COLOR_DEFAULT)
-                WindowsDwmApi.DwmSetWindowAttribute(
-                    hwnd,
-                    DWMWA_BORDER_COLOR,
-                    valuePtr,
-                    Int.SIZE_BYTES,
-                )
-            } finally {
-                valuePtr.release()
             }
+
+            valueRef.value = if (isDark) toColorRef(backgroundColor) else DWMWA_COLOR_DEFAULT
+            WindowsDwmApi.INSTANCE.DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_CAPTION_COLOR,
+                valueRef,
+                Int.SIZE_BYTES,
+            )
+
+            valueRef.value = if (isDark) toColorRef(borderColor) else DWMWA_COLOR_DEFAULT
+            WindowsDwmApi.INSTANCE.DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_BORDER_COLOR,
+                valueRef,
+                Int.SIZE_BYTES,
+            )
         } catch (_: Throwable) {
         }
     }

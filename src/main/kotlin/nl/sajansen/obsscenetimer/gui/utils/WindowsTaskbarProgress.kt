@@ -5,19 +5,15 @@ import nl.sajansen.obsscenetimer.TimerUiState
 import nl.sajansen.obsscenetimer.objects.TimerState
 import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
 import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
-import org.bridj.Pointer
-import org.bridj.cpp.com.COMRuntime
-import org.bridj.cpp.com.shell.ITaskbarList3
-import org.bridj.jawt.JAWTUtils
 import org.slf4j.LoggerFactory
+import java.awt.Taskbar
 import java.awt.Window
 import java.util.*
 
 class WindowsTaskbarProgress {
     private val logger = LoggerFactory.getLogger(WindowsTaskbarProgress::class.java.name)
 
-    private var taskbarList: ITaskbarList3? = null
-    private var hwnd: Pointer<Int>? = null
+    private var taskbar: Taskbar? = null
 
     private val remoteSyncIndeterminateStates = arrayOf(
         ConnectionState.CONNECTING,
@@ -31,10 +27,10 @@ class WindowsTaskbarProgress {
     )
 
     init {
-        if (System.getProperty("os.name").lowercase(Locale.getDefault()).contains("win")) {
+        if (System.getProperty("os.name").lowercase(Locale.getDefault()).contains("win") && Taskbar.isTaskbarSupported()) {
             logger.info("Creating taskbar object")
             try {
-                taskbarList = COMRuntime.newInstance(ITaskbarList3::class.java)
+                taskbar = Taskbar.getTaskbar()
             } catch (t: Throwable) {
                 logger.warn("Could not create taskbar object for using taskbar progressbar", t)
             }
@@ -42,53 +38,46 @@ class WindowsTaskbarProgress {
     }
 
     fun update(window: Window, timerState: TimerUiState, statusState: StatusUiState) {
-        val list = taskbarList ?: return
-
-        if (hwnd == null) {
-            try {
-                val hwndVal = JAWTUtils.getNativePeerHandle(window)
-                @Suppress("UNCHECKED_CAST", "DEPRECATION")
-                hwnd = Pointer.pointerToAddress(hwndVal) as Pointer<Int>?
-            } catch (t: Throwable) {
-                logger.warn("Could not get window handle for taskbar progressbar", t)
-                return
-            }
-        }
+        val bar = taskbar ?: return
+        if (!window.isDisplayable) return
 
         try {
-            val flag = getFlag(timerState, statusState)
-            list.SetProgressState(hwnd, flag)
+            val state = getState(timerState, statusState)
+            if (bar.isSupported(Taskbar.Feature.PROGRESS_STATE_WINDOW)) {
+                bar.setWindowProgressState(window, state)
+            }
 
-            if (flag in arrayOf(
-                    ITaskbarList3.TbpFlag.TBPF_ERROR,
-                    ITaskbarList3.TbpFlag.TBPF_PAUSED,
-                    ITaskbarList3.TbpFlag.TBPF_NORMAL,
-                )
+            if (state in arrayOf(
+                    Taskbar.State.ERROR,
+                    Taskbar.State.PAUSED,
+                    Taskbar.State.NORMAL,
+                ) && bar.isSupported(Taskbar.Feature.PROGRESS_VALUE_WINDOW) && timerState.maxSeconds > 0L
             ) {
-                list.SetProgressValue(hwnd, timerState.elapsedSeconds, timerState.maxSeconds)
+                val progress = ((timerState.elapsedSeconds * 100.0) / timerState.maxSeconds).toInt().coerceIn(0, 100)
+                bar.setWindowProgressValue(window, progress)
             }
         } catch (t: Throwable) {
             logger.warn("Could not update taskbar progressbar", t)
         }
     }
 
-    private fun getFlag(timerState: TimerUiState, statusState: StatusUiState): ITaskbarList3.TbpFlag {
+    private fun getState(timerState: TimerUiState, statusState: StatusUiState): Taskbar.State {
         if (statusState.remoteSyncClientEnabled && remoteSyncIndeterminateStates.contains(statusState.remoteSyncClientState)) {
-            return ITaskbarList3.TbpFlag.TBPF_INDETERMINATE
+            return Taskbar.State.INDETERMINATE
         }
 
         if (!statusState.remoteSyncClientEnabled && obsIndeterminateStates.contains(statusState.obsConnectionStatus)) {
-            return ITaskbarList3.TbpFlag.TBPF_INDETERMINATE
+            return Taskbar.State.INDETERMINATE
         }
 
-        if (timerState.maxSeconds == 0L) {
-            return ITaskbarList3.TbpFlag.TBPF_NOPROGRESS
+        if (timerState.maxSeconds <= 0L) {
+            return Taskbar.State.OFF
         }
 
         return when (timerState.timerState) {
-            TimerState.EXCEEDED -> ITaskbarList3.TbpFlag.TBPF_ERROR
-            TimerState.APPROACHING -> ITaskbarList3.TbpFlag.TBPF_PAUSED
-            else -> ITaskbarList3.TbpFlag.TBPF_NORMAL
+            TimerState.EXCEEDED -> Taskbar.State.ERROR
+            TimerState.APPROACHING -> Taskbar.State.PAUSED
+            else -> Taskbar.State.NORMAL
         }
     }
 }

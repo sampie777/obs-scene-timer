@@ -24,6 +24,14 @@ kotlin {
     jvmToolchain(21)
 }
 
+sourceSets {
+    main {
+        resources {
+            srcDir("static")
+        }
+    }
+}
+
 val osName = System.getProperty("os.name").lowercase()
 val osArch = System.getProperty("os.arch").lowercase()
 val javacppPlatform = when {
@@ -54,7 +62,7 @@ dependencies {
     implementation(variantOf(libs.bytedeco.ffmpeg) { classifier(javacppPlatform) })
     implementation(libs.bytedeco.javacpp)
     implementation(variantOf(libs.bytedeco.javacpp) { classifier(javacppPlatform) })
-    implementation(libs.bridj)
+    implementation(libs.jna)
     implementation(libs.rollbar.java)
 
     testImplementation(libs.kotlin.test.junit)

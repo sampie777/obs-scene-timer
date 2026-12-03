@@ -9,7 +9,7 @@ gson = "2.15.0"
 obswebsocket = "2.0.0"
 ffmpeg = "8.1.2-1.5.14"
 javacpp = "1.5.14"
-bridj = "0.7.0"
+jna = "5.19.1"
 mockito = "5.25.0"
 rollbar = "2.4.0"
 logback = "1.6.8"
@@ -27,7 +27,7 @@ gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 obs-websocket-client = { module = "io.obs-websocket.community:client", version.ref = "obswebsocket" }
 bytedeco-ffmpeg = { module = "org.bytedeco:ffmpeg", version.ref = "ffmpeg" }
 bytedeco-javacpp = { module = "org.bytedeco:javacpp", version.ref = "javacpp" }
-bridj = { module = "com.nativelibs4java:bridj", version.ref = "bridj" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 rollbar-java = { module = "com.rollbar:rollbar-java", version.ref = "rollbar" }
 junit = { module = "junit:junit", version.ref = "junit" }

@@ -6,9 +6,6 @@ import jsonBuilder
 import nl.sajansen.obsscenetimer.objects.Json
 import nl.sajansen.obsscenetimer.utils.getAppDataDirectory
 import org.slf4j.LoggerFactory
-import java.awt.Color
-import java.awt.Dimension
-import java.awt.Point
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -185,14 +182,6 @@ object PropertyLoader {
         if (type == Float::class.javaPrimitiveType) return value.toFloat()
         if (type == Long::class.javaPrimitiveType) return value.toLong()
         if (type == Double::class.javaPrimitiveType) return value.toDouble()
-        if (type == Color::class.java) {
-            if (value.isEmpty()) return null
-            val rgb = value.split(defaultValueDelimiter)
-            if (rgb.size < 3) {
-                throw IllegalArgumentException("Configuration parameter '$name' has invalid value: $value")
-            }
-            return Color(rgb[0].toInt(), rgb[1].toInt(), rgb[2].toInt())
-        }
         if (type == HashMap::class.java) {
             if (value.isEmpty()) {
                 return HashMap<String, Int>()
@@ -209,22 +198,26 @@ object PropertyLoader {
                 .map { it[0] to it[1].toInt() }
                 .toMap(HashMap())
         }
-        if (type == Point::class.java) {
+        if (type == ConfigPoint::class.java) {
             val values = value.split(defaultValueDelimiter)
             if (values.size != 2) {
                 throw IllegalArgumentException("Configuration parameter '$name' has invalid value: $value")
             }
-            return Point(values[0].toInt(), values[1].toInt())
+            return ConfigPoint(values[0].toInt(), values[1].toInt())
         }
-        if (type == Dimension::class.java) {
+        if (type == ConfigDimension::class.java) {
             val values = value.split(defaultValueDelimiter)
             if (values.size != 2) {
                 throw IllegalArgumentException("Configuration parameter '$name' has invalid value: $value")
             }
-            return Dimension(values[0].toInt(), values[1].toInt())
+            return ConfigDimension(values[0].toInt(), values[1].toInt())
         }
-        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java) {
+        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java) {
+            if (value.isBlank()) {
+                throw IllegalArgumentException("Empty configuration value for $name")
+            }
             return Gson().fromJson(value, type)
+                ?: throw IllegalArgumentException("Invalid configuration value for $name")
         }
 
         throw IllegalArgumentException("Unknown configuration value type: " + type.name)
@@ -236,12 +229,6 @@ object PropertyLoader {
             return
         }
 
-        if (type == Color::class.java) {
-            val color = value as Color
-            val stringValue = listOf(color.red, color.green, color.blue).joinToString(defaultValueDelimiter)
-            props.setProperty(name, stringValue)
-            return
-        }
         if (type == HashMap::class.java) {
             val hashmap = value as HashMap<*, *>
             val stringValue = hashmap.entries.stream()
@@ -252,21 +239,21 @@ object PropertyLoader {
             props.setProperty(name, stringValue)
             return
         }
-        if (type == Point::class.java) {
-            val point = value as Point
+        if (type == ConfigPoint::class.java) {
+            val point = value as ConfigPoint
             val stringValue = point.x.toString() + defaultValueDelimiter + point.y
 
             props.setProperty(name, stringValue)
             return
         }
-        if (type == Dimension::class.java) {
-            val dimension = value as Dimension
+        if (type == ConfigDimension::class.java) {
+            val dimension = value as ConfigDimension
             val stringValue = dimension.width.toString() + defaultValueDelimiter + dimension.height
 
             props.setProperty(name, stringValue)
             return
         }
-        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java) {
+        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java) {
             val stringValue = jsonBuilder().toJson(value)
 
             props.setProperty(name, stringValue)

@@ -6,10 +6,11 @@ import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
-import java.awt.Color
-import java.awt.Dimension
-import java.awt.Point
 import java.io.FileNotFoundException
+
+data class ConfigPoint(val x: Int, val y: Int)
+
+data class ConfigDimension(val width: Int, val height: Int)
 
 object Config {
     private val logger = LoggerFactory.getLogger(toString())
@@ -23,17 +24,9 @@ object Config {
     var autoCalculateSceneLimitsBySources: Boolean = true
     var sumVlcPlaylistSourceLengths: Boolean = true
     var reverseSceneOrder: Boolean = false
+    var liveMediaSyncEnabled: Boolean = true
 
     // Timer Style
-    @Deprecated("This value won't be of any use in future releases. Please use a Theme to specify a custom color")
-    var timerBackgroundColor: Color? = null
-
-    @Deprecated("This value won't be of any use in future releases. Please use a Theme to specify a custom color")
-    var approachingLimitColor: Color? = null
-
-    @Deprecated("This value won't be of any use in future releases. Please use a Theme to specify a custom color")
-    var exceededLimitColor: Color? = null
-
     var timerCountUpFontSize: Int = 80
     var timerCountDownFontSize: Int = 100
 
@@ -46,6 +39,7 @@ object Config {
 
     var maxGroups: Int = 32
     var sceneProperties: Json.TScenes = Json.TScenes(ArrayList())
+    var groupNames: Json.GroupNames = Json.GroupNames(HashMap())
 
     // Logging
     var enableSceneTimestampLogger: Boolean = false
@@ -54,8 +48,8 @@ object Config {
     // Window Layout
     var theme: String = "DarkTheme"
     var windowRestoreLastPosition: Boolean = true
-    var mainWindowLocation: Point = Point(0, 0)
-    var mainWindowSize: Dimension = Dimension(900, 600)
+    var mainWindowLocation: ConfigPoint = ConfigPoint(0, 0)
+    var mainWindowSize: ConfigDimension = ConfigDimension(900, 600)
     var mainWindowsIsMaximized: Boolean = false
     var mainWindowsIsFullscreen: Boolean = false
     var mainPanelDividerLocation: Int = 370
@@ -154,5 +148,18 @@ object Config {
 
     fun enableWriteToFile(value: Boolean) {
         PropertyLoader.writeToFile = value
+    }
+
+    fun getGroupName(groupNumber: Int): String {
+        return groupNames.names[groupNumber]?.takeIf { it.isNotBlank() } ?: groupNumber.toString()
+    }
+
+    fun setGroupName(groupNumber: Int, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed == groupNumber.toString()) {
+            groupNames.names.remove(groupNumber)
+            return
+        }
+        groupNames.names[groupNumber] = trimmed
     }
 }

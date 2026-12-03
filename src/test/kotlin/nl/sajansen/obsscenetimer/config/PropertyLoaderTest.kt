@@ -1,9 +1,6 @@
 package nl.sajansen.obsscenetimer.config
 
 import nl.sajansen.obsscenetimer.mocks.ConfigMock
-import java.awt.Color
-import java.awt.Dimension
-import java.awt.Point
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -17,9 +14,9 @@ class PropertyLoaderTest {
         ConfigMock.stringProperty1 = "stringValue1"
         ConfigMock.stringProperty2 = "stringValue2"
         ConfigMock.longProperty1 = 100
-        ConfigMock.nullableColorProperty1 = null
-        ConfigMock.pointProperty1 = Point(5, 6)
-        ConfigMock.dimensionProperty1 = Dimension(10, 11)
+        ConfigMock.nullableStringProperty1 = null
+        ConfigMock.pointProperty1 = ConfigPoint(5, 6)
+        ConfigMock.dimensionProperty1 = ConfigDimension(10, 11)
     }
 
     @AfterTest
@@ -58,8 +55,8 @@ class PropertyLoaderTest {
         assertEquals("stringValue1.1", ConfigMock.stringProperty1)
         assertEquals("stringValue2.1", ConfigMock.stringProperty2)
         assertEquals(200, ConfigMock.longProperty1)
-        assertEquals(Point(15, 16), ConfigMock.pointProperty1)
-        assertEquals(Dimension(20, 21), ConfigMock.dimensionProperty1)
+        assertEquals(ConfigPoint(15, 16), ConfigMock.pointProperty1)
+        assertEquals(ConfigDimension(20, 21), ConfigMock.dimensionProperty1)
     }
 
     @Test
@@ -81,8 +78,8 @@ class PropertyLoaderTest {
         assertEquals("stringValue1", ConfigMock.stringProperty1)
         assertEquals("stringValue2", ConfigMock.stringProperty2)
         assertEquals(100, ConfigMock.longProperty1)
-        assertEquals(Point(5, 6), ConfigMock.pointProperty1)
-        assertEquals(Dimension(10, 11), ConfigMock.dimensionProperty1)
+        assertEquals(ConfigPoint(5, 6), ConfigMock.pointProperty1)
+        assertEquals(ConfigDimension(10, 11), ConfigMock.dimensionProperty1)
     }
 
     @Test
@@ -119,50 +116,12 @@ class PropertyLoaderTest {
     }
 
     @Test
-    fun testLoadPropertiesForNullColorValue() {
-        PropertyLoader.getUserProperties().setProperty("nullableColorProperty1", "")
-
-        PropertyLoader.loadConfig(ConfigMock::class.java)
-
-        assertNull(ConfigMock.nullableColorProperty1)
-    }
-
-    @Test
-    fun testLoadPropertiesForNotSpecifiedColorValue() {
-        PropertyLoader.getUserProperties().remove("nullableColorProperty1")
-
-        PropertyLoader.loadConfig(ConfigMock::class.java)
-
-        assertNull(ConfigMock.nullableColorProperty1)
-    }
-
-    @Test
-    fun testLoadPropertiesForSpecifiedColorValue() {
-        PropertyLoader.getUserProperties().setProperty("nullableColorProperty1", "255,100,0")
-
-        PropertyLoader.loadConfig(ConfigMock::class.java)
-
-        assertEquals(255, ConfigMock.nullableColorProperty1!!.red)
-        assertEquals(100, ConfigMock.nullableColorProperty1!!.green)
-        assertEquals(0, ConfigMock.nullableColorProperty1!!.blue)
-    }
-
-    @Test
-    fun testSavePropertiesWithColorValue() {
-        ConfigMock.nullableColorProperty1 = Color(255, 100, 0)
-
-        PropertyLoader.saveConfig(ConfigMock::class.java)
-
-        assertEquals("255,100,0", PropertyLoader.getUserProperties().getProperty("nullableColorProperty1"))
-    }
-
-    @Test
     fun testSavePropertiesWithNullValue() {
-        ConfigMock.nullableColorProperty1 = null
+        ConfigMock.nullableStringProperty1 = null
 
         PropertyLoader.saveConfig(ConfigMock::class.java)
 
-        assertEquals("", PropertyLoader.getUserProperties().getProperty("nullableColorProperty1"))
+        assertEquals("", PropertyLoader.getUserProperties().getProperty("nullableStringProperty1"))
     }
 
     @Test

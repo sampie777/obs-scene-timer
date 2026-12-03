@@ -7,10 +7,10 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.config.ConfigDimension
+import nl.sajansen.obsscenetimer.config.ConfigPoint
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.resetConfig
-import java.awt.Dimension
-import java.awt.Point
 import kotlin.test.*
 
 class MainWindowConfigTest {
@@ -19,8 +19,8 @@ class MainWindowConfigTest {
     fun before() {
         resetConfig()
         Notifications.clear()
-        Config.mainWindowLocation = Point(0, 0)
-        Config.mainWindowSize = Dimension(900, 600)
+        Config.mainWindowLocation = ConfigPoint(0, 0)
+        Config.mainWindowSize = ConfigDimension(900, 600)
         Config.mainWindowsIsMaximized = false
         Config.mainWindowsIsFullscreen = false
         Config.mainPanelDividerLocation = 370
@@ -31,8 +31,8 @@ class MainWindowConfigTest {
     @Test
     fun testRestoreWindowConfigUsesSavedValuesWithMinimumSize() {
         Config.windowRestoreLastPosition = true
-        Config.mainWindowLocation = Point(12, 13)
-        Config.mainWindowSize = Dimension(20, 30)
+        Config.mainWindowLocation = ConfigPoint(12, 13)
+        Config.mainWindowSize = ConfigDimension(20, 30)
         Config.mainWindowsIsMaximized = true
         Config.mainPanelDividerLocation = 410
 
@@ -47,8 +47,8 @@ class MainWindowConfigTest {
     @Test
     fun testDoNotRestoreWindowConfigUsesDefaults() {
         Config.windowRestoreLastPosition = false
-        Config.mainWindowLocation = Point(1112, 1113)
-        Config.mainWindowSize = Dimension(11101, 11102)
+        Config.mainWindowLocation = ConfigPoint(1112, 1113)
+        Config.mainWindowSize = ConfigDimension(11101, 11102)
         Config.mainWindowsIsMaximized = true
 
         val initial = WindowConfigHelper.createInitialWindowConfig()
@@ -62,31 +62,31 @@ class MainWindowConfigTest {
     @Test
     fun testPersistWindowStateFloatingSavesLocationAndSize() {
         WindowConfigHelper.persistWindowState(
-            location = Point(51, 52),
-            size = Dimension(501, 502),
+            location = ConfigPoint(51, 52),
+            size = ConfigDimension(501, 502),
             placement = WindowPlacement.Floating,
             dividerPositionDp = 320,
         )
 
-        assertEquals(Point(51, 52), Config.mainWindowLocation)
-        assertEquals(Dimension(501, 502), Config.mainWindowSize)
+        assertEquals(ConfigPoint(51, 52), Config.mainWindowLocation)
+        assertEquals(ConfigDimension(501, 502), Config.mainWindowSize)
         assertFalse(Config.mainWindowsIsMaximized)
         assertEquals(320, Config.mainPanelDividerLocation)
     }
 
     @Test
     fun testPersistWindowStateMaximizedPreservesExistingSize() {
-        Config.mainWindowSize = Dimension(800, 500)
+        Config.mainWindowSize = ConfigDimension(800, 500)
 
         WindowConfigHelper.persistWindowState(
-            location = Point(8, 9),
-            size = Dimension(1920, 1080),
+            location = ConfigPoint(8, 9),
+            size = ConfigDimension(1920, 1080),
             placement = WindowPlacement.Maximized,
             dividerPositionDp = 390,
         )
 
-        assertEquals(Point(8, 9), Config.mainWindowLocation)
-        assertEquals(Dimension(800, 500), Config.mainWindowSize)
+        assertEquals(ConfigPoint(8, 9), Config.mainWindowLocation)
+        assertEquals(ConfigDimension(800, 500), Config.mainWindowSize)
         assertTrue(Config.mainWindowsIsMaximized)
         assertEquals(390, Config.mainPanelDividerLocation)
     }

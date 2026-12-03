@@ -17,6 +17,8 @@ import androidx.compose.ui.window.*
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ApplicationInfo
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.config.ConfigDimension
+import nl.sajansen.obsscenetimer.config.ConfigPoint
 import nl.sajansen.obsscenetimer.gui.components.HorizontalSplitPane
 import nl.sajansen.obsscenetimer.gui.components.OBSStatusBar
 import nl.sajansen.obsscenetimer.gui.components.SceneTablePanel
@@ -38,8 +40,6 @@ import nl.sajansen.obsscenetimer.themes.SyncWindowThemeBackground
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import openWebURL
 import org.slf4j.LoggerFactory
-import java.awt.Dimension
-import java.awt.Point
 import kotlin.math.max
 import exitApplication as performApplicationExit
 
@@ -80,8 +80,8 @@ object WindowConfigHelper {
     }
 
     fun persistWindowState(
-        location: Point,
-        size: Dimension,
+        location: ConfigPoint,
+        size: ConfigDimension,
         placement: WindowPlacement,
         dividerPositionDp: Int,
     ) {
@@ -168,6 +168,12 @@ object RemoteSyncController {
         TimerClient.disconnect()
         AppState.refreshRemoteSync()
         Notifications.add("Please restart the application to (re)connect to OBS", "Remote Sync")
+    }
+
+    fun openWebOverlay() {
+        val url = "http://localhost:${Config.remoteSyncServerPort}"
+        logger.info("Opening web overlay at $url")
+        openWebURL(url, "Open web overlay")
     }
 
     fun downloadHtmlClient() {
@@ -273,8 +279,8 @@ fun MainWindow(
         DisposableEffect(awtWindow) {
             AppState.setWindowCloseCallback {
                 WindowConfigHelper.persistWindowState(
-                    location = awtWindow.location,
-                    size = awtWindow.size,
+                    location = ConfigPoint(awtWindow.x, awtWindow.y),
+                    size = ConfigDimension(awtWindow.width, awtWindow.height),
                     placement = composeWindowState.placement,
                     dividerPositionDp = dividerPositionDp,
                 )
@@ -368,6 +374,11 @@ fun MainWindow(
                         onClick = { RemoteSyncController.stopClient() },
                     )
                     Separator()
+                    Item(
+                        text = "Open web overlay",
+                        enabled = statusState.remoteSyncServerEnabled,
+                        onClick = { RemoteSyncController.openWebOverlay() },
+                    )
                     Item(
                         text = "Download HTML client",
                         onClick = { RemoteSyncController.downloadHtmlClient() },

@@ -11,14 +11,10 @@ import javax.swing.JMenuBar
 import javax.swing.JMenuItem
 import kotlin.test.*
 
-@Suppress("DEPRECATION")
 class ThemeTest {
 
     @After
     fun after() {
-        Config.timerBackgroundColor = null
-        Config.approachingLimitColor = null
-        Config.exceededLimitColor = null
         Config.theme = "LightTheme"
         Theme.init()
     }
@@ -67,51 +63,6 @@ class ThemeTest {
         // Then
         assertEquals(initialCount + 1, Theme.availableThemes().size)
         assertEquals(Color.RED, Theme.get.BACKGROUND_COLOR)
-    }
-
-    @Test
-    fun testGetDeprecatedTimerConfigColorIfCustomSpecified() {
-        Config.timerBackgroundColor = Color.BLUE
-        Config.approachingLimitColor = Color.GREEN
-        Config.exceededLimitColor = Color.PINK
-
-        assertEquals(Color.BLUE, Theme.getTimerDefaultBackgroundColor())
-        assertEquals(Color.GREEN, Theme.getTimerApproachingBackgroundColor())
-        assertEquals(Color.PINK, Theme.getTimerExceededBackgroundColor())
-
-        assertNotNull(Config.timerBackgroundColor)
-        assertNotNull(Config.approachingLimitColor)
-        assertNotNull(Config.exceededLimitColor)
-    }
-
-    @Test
-    fun testGetThemeTimerColorIfDefaultSpecifiedInConfig() {
-        Config.timerBackgroundColor = Color(230, 230, 230)
-        Config.approachingLimitColor = Color.ORANGE
-        Config.exceededLimitColor = Color.RED
-
-        assertEquals(Theme.get.BACKGROUND_COLOR, Theme.getTimerDefaultBackgroundColor())
-        assertEquals(Theme.get.TIMER_APPROACHING_BACKGROUND_COLOR, Theme.getTimerApproachingBackgroundColor())
-        assertEquals(Theme.get.TIMER_EXCEEDED_BACKGROUND_COLOR, Theme.getTimerExceededBackgroundColor())
-
-        assertNull(Config.timerBackgroundColor)
-        assertNull(Config.approachingLimitColor)
-        assertNull(Config.exceededLimitColor)
-    }
-
-    @Test
-    fun testGetThemeTimerColorIfNotSpecifiedInConfig() {
-        Config.timerBackgroundColor = null
-        Config.approachingLimitColor = null
-        Config.exceededLimitColor = null
-
-        assertEquals(Theme.get.BACKGROUND_COLOR, Theme.getTimerDefaultBackgroundColor())
-        assertEquals(Theme.get.TIMER_APPROACHING_BACKGROUND_COLOR, Theme.getTimerApproachingBackgroundColor())
-        assertEquals(Theme.get.TIMER_EXCEEDED_BACKGROUND_COLOR, Theme.getTimerExceededBackgroundColor())
-
-        assertNull(Config.timerBackgroundColor)
-        assertNull(Config.approachingLimitColor)
-        assertNull(Config.exceededLimitColor)
     }
 
     @Test
