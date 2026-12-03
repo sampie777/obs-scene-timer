@@ -211,4 +211,30 @@ class PropertyLoaderTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun testSaveAndLoadGroupColorsInConfig() {
+        val tempDir = Files.createTempDirectory("obs-scene-timer-group-colors-test-").toFile()
+        try {
+            val targetFile = tempDir.resolve("obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile)
+            PropertyLoader.writeToFile = true
+
+            Config.groupColors.colors.clear()
+            Config.setGroupColorHex(1, "#0EA5E9")
+            Config.setGroupColorHex(3, "#F43F5E")
+            Config.save()
+
+            Config.groupColors.colors.clear()
+            PropertyLoader.load()
+            PropertyLoader.loadConfig(Config::class.java)
+
+            assertEquals("#0EA5E9", Config.getGroupColorHex(1))
+            assertEquals(GroupColorPalette.defaultHex(2), Config.getGroupColorHex(2))
+            assertEquals("#F43F5E", Config.getGroupColorHex(3))
+        } finally {
+            Config.groupColors.colors.clear()
+            tempDir.deleteRecursively()
+        }
+    }
 }

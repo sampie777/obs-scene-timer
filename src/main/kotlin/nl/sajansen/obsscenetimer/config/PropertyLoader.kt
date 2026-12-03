@@ -212,7 +212,7 @@ object PropertyLoader {
             }
             return ConfigDimension(values[0].toInt(), values[1].toInt())
         }
-        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java) {
+        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java || type == Json.GroupColors::class.java) {
             if (value.isBlank()) {
                 throw IllegalArgumentException("Empty configuration value for $name")
             }
@@ -253,7 +253,7 @@ object PropertyLoader {
             props.setProperty(name, stringValue)
             return
         }
-        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java) {
+        if (type == Json::class.java || type == Json.TScenes::class.java || type == Json.TScene::class.java || type == Json.GroupNames::class.java || type == Json.GroupColors::class.java) {
             val stringValue = jsonBuilder().toJson(value)
 
             props.setProperty(name, stringValue)

@@ -134,4 +134,8 @@ class Json {
     data class GroupNames(
         val names: HashMap<Int, String> = HashMap()
     )
+
+    data class GroupColors(
+        val colors: HashMap<Int, String> = HashMap()
+    )
 }

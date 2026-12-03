@@ -257,4 +257,33 @@ class GroupingDialogTest {
         val textBounds = onNodeWithText("LongGroupName").fetchSemanticsNode().boundsInRoot
         assertTrue(textBounds.height > textBounds.width)
     }
+
+    @Test
+    fun testGroupColorPickerSelectsAndResetsCustomColor() = runComposeUiTest {
+        val scene1 = TScene("Scene 1")
+        val scene2 = TScene("Scene 2")
+        val initialRevision = AppState.scenesState.value.revision
+
+        setContent {
+            AppTheme {
+                GroupingDialogContent(
+                    scenesState = ScenesUiState(scenes = listOf(scene1, scene2)),
+                    onClearAll = {},
+                    onDone = {},
+                )
+            }
+        }
+
+        onNodeWithTag("group_color_1").assertIsDisplayed().performClick()
+        onNodeWithTag("group_color_option_1_#0EA5E9").assertIsDisplayed().performClick()
+
+        assertEquals("#0EA5E9", Config.getGroupColorHex(1))
+        assertTrue(AppState.scenesState.value.revision > initialRevision)
+
+        onNodeWithTag("group_color_1").performClick()
+        onNodeWithTag("group_color_reset_1").assertIsDisplayed().performClick()
+
+        assertEquals(nl.sajansen.obsscenetimer.config.GroupColorPalette.defaultHex(1), Config.getGroupColorHex(1))
+        assertFalse(Config.groupColors.colors.containsKey(1))
+    }
 }
