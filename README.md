@@ -6,7 +6,7 @@ _Author: Samuel-Anton Jansen_
 
 ![Screenshot](img/screenshot1_v2.1.1.png)
 
-_Screenshot with 2 minutes and 44 seconds left on the countdown_
+_Screenshot with 5 minutes and 5 seconds left on the countdown_
 
 Use cases:
 
