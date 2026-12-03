@@ -160,8 +160,45 @@ tasks.withType<AbstractProguardTask>().configureEach {
     doLast {
         outputs.files.asFileTree.matching { include("**/*.jar") }.forEach { jarFile ->
             val nativeEntries = ZipFile(jarFile).use { zip ->
+                val header = ByteArray(8)
                 zip.entries().asSequence()
-                    .filter { !it.isDirectory && (it.name.endsWith(".dylib", ignoreCase = true) || it.name.endsWith(".jnilib", ignoreCase = true)) }
+                    .filter { entry ->
+                        if (entry.isDirectory || entry.name.endsWith(".class", ignoreCase = true)) {
+                            return@filter false
+                        }
+                        val len = zip.getInputStream(entry).use { input ->
+                            var read = 0
+                            while (read < header.size) {
+                                val n = input.read(header, read, header.size - read)
+                                if (n < 0) break
+                                read += n
+                            }
+                            read
+                        }
+                        if (len < 4) return@filter false
+                        val magic = ((header[0].toInt() and 0xFF) shl 24) or
+                            ((header[1].toInt() and 0xFF) shl 16) or
+                            ((header[2].toInt() and 0xFF) shl 8) or
+                            (header[3].toInt() and 0xFF)
+                        when (magic) {
+                            0xFEEDFACE.toInt(),
+                            0xCEFAEDFE.toInt(),
+                            0xFEEDFACF.toInt(),
+                            0xCFFAEDFE.toInt(),
+                            0xBEBAFECA.toInt(),
+                            0xCAFEBABF.toInt(),
+                            0xBFBAFECA.toInt() -> true
+                            0xCAFEBABE.toInt() -> {
+                                if (len < 8) return@filter false
+                                val nfatArch = ((header[4].toInt() and 0xFF) shl 24) or
+                                    ((header[5].toInt() and 0xFF) shl 16) or
+                                    ((header[6].toInt() and 0xFF) shl 8) or
+                                    (header[7].toInt() and 0xFF)
+                                nfatArch in 1..20
+                            }
+                            else -> false
+                        }
+                    }
                     .map { it.name }
                     .toList()
             }
