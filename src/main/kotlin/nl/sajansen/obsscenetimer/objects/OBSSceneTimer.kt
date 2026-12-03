@@ -11,6 +11,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.max
 
 class SceneTimerTask : TimerTask() {
@@ -29,6 +30,7 @@ object OBSSceneTimer {
     private var startTimeNanos: Long? = null
     private var lastNotifiedSeconds = 0L
     private var timerGeneration = 0L
+    private var paused = false
 
     internal var nanoTimeProvider: () -> Long = System::nanoTime
 
@@ -42,6 +44,7 @@ object OBSSceneTimer {
     private const val timerIntervalSecond = 1000L
     private const val NANOS_PER_SECOND = 1_000_000_000L
     private const val MIN_RESCHEDULE_DELAY_NANOS = 1_000_000L
+    internal const val MEDIA_DRIFT_THRESHOLD_MS = 700L
 
     var timerMessage: TimerMessage? = null
 
@@ -93,6 +96,83 @@ object OBSSceneTimer {
             e.printStackTrace()
         }
         return false
+    }
+
+    fun isPaused(): Boolean = synchronized(this) { paused }
+
+    fun getElapsedMillis(): Long {
+        if (Config.remoteSyncClientEnabled) {
+            return (timerMessage?.elapsedTimeRaw ?: 0L) * 1000L
+        }
+        return synchronized(this) {
+            startTimeNanos?.let {
+                max(0L, TimeUnit.NANOSECONDS.toMillis(nanoTimeProvider() - it))
+            } ?: (timerValue * 1000L)
+        }
+    }
+
+    fun syncToMedia(cursorMillis: Long, isPlaying: Boolean, forceResync: Boolean = false) {
+        if (Config.remoteSyncClientEnabled) return
+
+        val clampedCursorMs = max(0L, cursorMillis)
+        val cursorSeconds = clampedCursorMs / 1000L
+
+        val shouldNotify = synchronized(this) {
+            val now = nanoTimeProvider()
+            if (isPlaying) {
+                val currentStart = startTimeNanos
+                val currentElapsedMs = currentStart?.let {
+                    max(0L, TimeUnit.NANOSECONDS.toMillis(now - it))
+                }
+                val driftMs = currentElapsedMs?.let { abs(it - clampedCursorMs) } ?: Long.MAX_VALUE
+                val wasPaused = paused
+                val needsReanchor = forceResync || wasPaused || currentStart == null || driftMs >= MEDIA_DRIFT_THRESHOLD_MS
+
+                if (!needsReanchor) {
+                    return@synchronized false
+                }
+
+                timerGeneration++
+                scheduledTask?.cancel(false)
+                scheduledTask = null
+
+                paused = false
+                val newStartNanos = now - TimeUnit.MILLISECONDS.toNanos(clampedCursorMs)
+                startTimeNanos = newStartNanos
+                timerValue = cursorSeconds
+                val changed = wasPaused || (cursorSeconds != lastNotifiedSeconds)
+                lastNotifiedSeconds = cursorSeconds
+
+                scheduleNextTick(timerGeneration, newStartNanos, cursorSeconds, now)
+                changed
+            } else {
+                val wasRunning = startTimeNanos != null
+                val wasPaused = paused
+                val valueChanged = cursorSeconds != timerValue || cursorSeconds != lastNotifiedSeconds
+
+                timerGeneration++
+                scheduledTask?.cancel(false)
+                scheduledTask = null
+                startTimeNanos = null
+                timerValue = cursorSeconds
+                lastNotifiedSeconds = cursorSeconds
+                paused = true
+
+                wasRunning || !wasPaused || valueChanged
+            }
+        }
+
+        if (shouldNotify) {
+            AppState.refreshTimer()
+        }
+    }
+
+    fun resume() {
+        val currentMs = synchronized(this) {
+            if (!paused && startTimeNanos != null) return
+            timerValue * 1000L
+        }
+        syncToMedia(cursorMillis = currentMs, isPlaying = true, forceResync = true)
     }
 
     fun increase() {
@@ -155,11 +235,13 @@ object OBSSceneTimer {
             timerValue = calculateElapsedSeconds(it)
         }
         startTimeNanos = null
+        paused = false
     }
 
     private fun resetValueLocked() {
         timerValue = 0L
         lastNotifiedSeconds = 0L
+        paused = false
         if (startTimeNanos != null) {
             startTimeNanos = nanoTimeProvider() + calculateStartOffsetNanos()
         }

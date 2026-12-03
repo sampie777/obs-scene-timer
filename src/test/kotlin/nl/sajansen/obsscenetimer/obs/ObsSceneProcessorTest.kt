@@ -18,6 +18,7 @@ class ObsSceneProcessorTest {
     @BeforeTest
     fun before() {
         resetConfig()
+        ObsMediaSync.stop()
         OBSSceneTimer.stop()
         OBSSceneTimer.resetValue()
         OBSState.currentScene = TScene("")
@@ -249,5 +250,46 @@ class ObsSceneProcessorTest {
         assertEquals(filename, source.file!!.name)
         assertEquals(2, source.file!!.duration)
         assertEquals(0, Notifications.list.size)
+    }
+    @Test
+    fun testRemoteObsProcessGetInputSettingsParsesLoopingAndPreservesLiveDuration() {
+        Config.obsHost = "192.168.1.99"
+        val source = TSource(
+            name = "RemoteMedia",
+            kind = "ffmpeg_source",
+            file = TVideoFile(name = "RemoteMedia", duration = 42),
+        )
+        val response = GetInputSettingsResponseMock(
+            inputKind = "ffmpeg_source",
+            inputSettings = JsonObject().apply {
+                addProperty("local_file", "/nonexistent/remote/path/video.mp4")
+                addProperty("looping", true)
+            }
+        )
+
+        ObsSceneProcessor.processGetInputSettingsResponse(source, response)
+
+        assertTrue(source.isLooping)
+        assertTrue(source.settingsLoaded)
+        assertEquals(42, source.file?.duration)
+        assertEquals("/nonexistent/remote/path/video.mp4", source.file?.name)
+    }
+
+    @Test
+    fun testVlcInputSettingsParsesLoopProperty() {
+        Config.obsHost = "192.168.1.99"
+        val source = TSource(name = "RemoteVLC", kind = "vlc_source")
+        val response = GetInputSettingsResponseMock(
+            inputKind = "vlc_source",
+            inputSettings = JsonObject().apply {
+                addProperty("loop", true)
+                add("playlist", JsonArray())
+            }
+        )
+
+        ObsSceneProcessor.processGetInputSettingsResponse(source, response)
+
+        assertTrue(source.isLooping)
+        assertTrue(source.settingsLoaded)
     }
 }

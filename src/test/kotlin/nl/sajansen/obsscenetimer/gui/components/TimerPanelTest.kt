@@ -74,4 +74,26 @@ class TimerPanelTest {
         onNodeWithTag("reset_timer_button").assertDoesNotExist()
         onNodeWithText("Client mode").assertIsDisplayed()
     }
+
+    @Test
+    fun testTimerPanelDisplaysPausedAndLoopingMediaStatus() = runComposeUiTest {
+        val state = mutableStateOf(TimerUiState(isPaused = false, isLooping = false))
+
+        setContent {
+            AppTheme(themeName = "LightTheme") {
+                TimerPanel(state = state.value)
+            }
+        }
+
+        onNodeWithTag("timer_media_status").assertDoesNotExist()
+
+        state.value = state.value.copy(isPaused = true, isLooping = false)
+        onNodeWithTag("timer_media_status").assertIsDisplayed().assertTextEquals("Paused")
+
+        state.value = state.value.copy(isPaused = true, isLooping = true)
+        onNodeWithTag("timer_media_status").assertIsDisplayed().assertTextEquals("Paused • Looping")
+
+        state.value = state.value.copy(remoteSyncClientMode = true)
+        onNodeWithTag("timer_media_status").assertDoesNotExist()
+    }
 }

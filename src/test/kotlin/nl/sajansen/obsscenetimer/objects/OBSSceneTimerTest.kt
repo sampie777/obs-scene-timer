@@ -14,6 +14,8 @@ class OBSSceneTimerTest {
         resetConfig()
         Notifications.clear()
         OBSSceneTimer.stop()
+        OBSSceneTimer.resetValue()
+        OBSSceneTimer.setMaxTimerValue(0)
         OBSSceneTimer.nanoTimeProvider = System::nanoTime
     }
 
@@ -173,5 +175,44 @@ class OBSSceneTimerTest {
         fakeNowNanos += 1_000_000L
         OBSSceneTimer.onTimerTick()
         assertEquals(1L, OBSSceneTimer.getValue())
+    }
+    @Test
+    fun testSyncToMediaDriftPauseResumeAndLoop() {
+        var fakeNowNanos = 10_000_000_000L
+        OBSSceneTimer.nanoTimeProvider = { fakeNowNanos }
+
+        // Initial sync while playing at 5.0s
+        OBSSceneTimer.syncToMedia(cursorMillis = 5_000L, isPlaying = true, forceResync = true)
+        assertEquals(5L, OBSSceneTimer.getValue())
+        assertFalse(OBSSceneTimer.isPaused())
+
+        // Advance 2s locally -> 7s
+        fakeNowNanos += 2_000_000_000L
+        assertEquals(7L, OBSSceneTimer.getValue())
+
+        // Small network drift (200ms) without forceResync does not jitter local clock
+        OBSSceneTimer.syncToMedia(cursorMillis = 6_800L, isPlaying = true, forceResync = false)
+        assertEquals(7L, OBSSceneTimer.getValue())
+
+        // Large seek / drift (>= 700ms) snaps immediately
+        OBSSceneTimer.syncToMedia(cursorMillis = 20_000L, isPlaying = true, forceResync = false)
+        assertEquals(20L, OBSSceneTimer.getValue())
+
+        // Pause freezes timer even as monotonic clock advances
+        OBSSceneTimer.syncToMedia(cursorMillis = 22_000L, isPlaying = false)
+        assertTrue(OBSSceneTimer.isPaused())
+        assertEquals(22L, OBSSceneTimer.getValue())
+        fakeNowNanos += 10_000_000_000L
+        assertEquals(22L, OBSSceneTimer.getValue())
+
+        // Resume continues from cursor
+        OBSSceneTimer.syncToMedia(cursorMillis = 22_000L, isPlaying = true)
+        assertFalse(OBSSceneTimer.isPaused())
+        fakeNowNanos += 3_000_000_000L
+        assertEquals(25L, OBSSceneTimer.getValue())
+
+        // Loop back to 0s resets cursor
+        OBSSceneTimer.syncToMedia(cursorMillis = 150L, isPlaying = true, forceResync = true)
+        assertEquals(0L, OBSSceneTimer.getValue())
     }
 }

@@ -75,10 +75,27 @@ fun TimerPanel(
             .padding(16.dp)
             .testTag("timer_panel"),
     ) {
-        // Top bar: Scene title + Reset / Client mode
+        // Top bar: Media status + Scene title + Reset / Client mode
         Box(
             modifier = Modifier.fillMaxWidth(),
         ) {
+            if (!state.remoteSyncClientMode && (state.isPaused || state.isLooping)) {
+                val mediaStatusText = listOfNotNull(
+                    if (state.isPaused) "Paused" else null,
+                    if (state.isLooping) "Looping" else null,
+                ).joinToString(" • ")
+
+                Text(
+                    text = mediaStatusText,
+                    fontSize = 12.sp,
+                    fontStyle = FontStyle.Italic,
+                    color = targetForeground,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .testTag("timer_media_status"),
+                )
+            }
+
             Text(
                 text = state.sceneDisplayName,
                 fontSize = 24.sp,

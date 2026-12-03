@@ -23,6 +23,8 @@ object ObsSceneProcessor {
 
     private val videoSources = listOf("ffmpeg_source", "vlc_source")
 
+    fun isVideoSourceKind(kind: String?): Boolean = kind != null && videoSources.contains(kind)
+
     /**
      * Actively request the current scene from BOS
      */
@@ -67,6 +69,7 @@ object ObsSceneProcessor {
         AppState.refreshTimer()
 
         SceneLogger.log(OBSState.currentScene.name)
+        ObsMediaSync.onSceneChanged(newScene)
     }
 
     fun loadScenes() {
@@ -139,14 +142,14 @@ object ObsSceneProcessor {
     }
 
     private fun loadSceneItems(callback: (() -> Unit)? = null) {
-        if (!isAddressLocalhost(Config.obsHost)) {
-            logger.info("Not going to try to get the video lengths, because the source files are probably running on another computer")
+        if (!Config.autoCalculateSceneLimitsBySources) {
+            logger.info("Auto calculation of scene time limits by source files is disabled")
             callback?.invokeWithCatch(logger, { "Failed to invoke callback when skipping loadSceneItems" })
             return
         }
 
-        if (!Config.autoCalculateSceneLimitsBySources) {
-            logger.info("Auto calculation of scene time limits by source files is disabled")
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || OBSClient.getController() == null) {
+            logger.info("Skipping loadSceneItems because OBS is not connected")
             callback?.invokeWithCatch(logger, { "Failed to invoke callback when skipping loadSceneItems" })
             return
         }
@@ -186,6 +189,32 @@ object ObsSceneProcessor {
         }
     }
 
+    fun reloadSceneItems(sceneName: String) {
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || OBSClient.getController() == null) {
+            return
+        }
+        val scene = OBSState.scenes.find { it.name == sceneName }
+            ?: if (OBSState.currentScene.name == sceneName) OBSState.currentScene else return
+
+        if (!Config.autoCalculateSceneLimitsBySources &&
+            (!Config.liveMediaSyncEnabled || scene.name != OBSState.currentScene.name)
+        ) {
+            return
+        }
+
+        scene.sources.clear()
+        scene.sourcesAreLoaded = false
+        try {
+            loadItemsForScene(scene) {
+                if (Config.autoCalculateSceneLimitsBySources) {
+                    loadSourceSettingsForScene(scene = scene)
+                }
+            }
+        } catch (t: Throwable) {
+            logger.warn("Failed to reload scene items for scene '$sceneName': ${t.localizedMessage}")
+        }
+    }
+
     private fun loadItemsForScene(scene: TScene, callback: (() -> Unit)? = null) {
         if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED) {
             throw ConnectException("OBS not connected")
@@ -193,6 +222,7 @@ object ObsSceneProcessor {
 
         scene.sourcesAreLoading = true
         OBSClient.getController()?.getSceneItemList(scene.name) { response: GetSceneItemListResponse ->
+            scene.sources.clear()
             response.sceneItems.forEach { item ->
                 if (item.sourceType == "OBS_SOURCE_TYPE_INPUT" && videoSources.contains(item.inputKind)) {
                     addSceneItemToTScene(scene, item)
@@ -208,6 +238,8 @@ object ObsSceneProcessor {
                 AppState.onSceneTimeLimitUpdated(scene)
             }
 
+            ObsMediaSync.onSceneSourcesLoaded(scene)
+
             callback?.invokeWithCatch(
                 logger,
                 { "Failed to invoke callback after loading scene items for scene '${scene.name}'" },
@@ -218,7 +250,13 @@ object ObsSceneProcessor {
 
     private fun addSceneItemToTScene(scene: TScene, item: SceneItem) {
         logger.info("Adding item '${item.sourceName}' to scene: '${scene.name}'")
-        scene.sources.add(TSource(name = item.sourceName, kind = item.inputKind))
+        scene.sources.add(
+            TSource(
+                name = item.sourceName,
+                kind = item.inputKind ?: "unknown",
+                sceneItemId = item.sceneItemId,
+            )
+        )
     }
 
     fun loadSourceSettingsForScene(
@@ -229,14 +267,6 @@ object ObsSceneProcessor {
         if (!forceAutoCalculation && !Config.autoCalculateSceneLimitsBySources) {
             logger.info("Auto calculation of scene time limits by source files is disabled")
             callback?.invokeWithCatch(logger, { "Failed to invoke callback when skipping loadSourceSettingsForScene" })
-            return false
-        }
-
-        if (!isAddressLocalhost(Config.obsHost)) {
-            logger.info("Not going to try to get the video lengths, because the source files are probably running on another computer")
-            callback?.invokeWithCatch(
-                logger,
-                { "Failed to invoke callback when skipping loadSourceSettingsForAllScenes" })
             return false
         }
 
@@ -327,16 +357,22 @@ object ObsSceneProcessor {
     ) {
         logger.info("Processing received source settings for source '${source.name}'.")
 
-        if (response.inputSettings.has("local_file")) {
-            source.file = TVideoFile(name = response.inputSettings["local_file"].asString)
-        }
-        if (response.inputSettings.has("playlist")) {
-            try {
-                source.playlist = responsePlaylistToTPlaylist(response.inputSettings["playlist"].asJsonArray)
-            } catch (t: Throwable) {
-                logger.warn("Could not process 'playlist' property '${response.inputSettings["playlist"]}' for source '${source.name}'")
-                t.printStackTrace()
-                Notifications.add("Could not process playlist for source '${source.name}'", "OBS")
+        val settings = response.inputSettings
+        if (settings != null) {
+            applyLoopSettingsFromInputSettings(source, response)
+
+            if (settings.has("local_file")) {
+                val existingDuration = if (!isAddressLocalhost(Config.obsHost)) source.file?.duration ?: 0 else 0
+                source.file = TVideoFile(name = settings["local_file"].asString, duration = existingDuration)
+            }
+            if (settings.has("playlist")) {
+                try {
+                    source.playlist = responsePlaylistToTPlaylist(settings["playlist"].asJsonArray)
+                } catch (t: Throwable) {
+                    logger.warn("Could not process 'playlist' property '${settings["playlist"]}' for source '${source.name}'")
+                    t.printStackTrace()
+                    Notifications.add("Could not process playlist for source '${source.name}'", "OBS")
+                }
             }
         }
 
@@ -345,13 +381,31 @@ object ObsSceneProcessor {
             { "Failed to invoke callback after loading source settings for source '${source.name}'" },
             { "Something went wrong while loading scene items source settings: ${it.localizedMessage}" })
 
-        getSourceVideoLength(source)
+        if (isAddressLocalhost(Config.obsHost)) {
+            getSourceVideoLength(source)
+        } else {
+            logger.info("Skipping local FFmpeg duration scan for remote OBS source '${source.name}'")
+        }
 
         source.settingsLoaded = true
         source.settingsAreLoading = false
 
         OBSState.scenes.filter { it.sources.contains(source) }
             .forEach(AppState::onSceneTimeLimitUpdated)
+
+        if (Config.liveMediaSyncEnabled && OBSState.currentScene.sources.contains(source)) {
+            ObsMediaSync.queryMediaStatus(source.name, OBSState.currentScene.name)
+            AppState.refreshTimer()
+        }
+    }
+
+    fun applyLoopSettingsFromInputSettings(source: TSource, response: GetInputSettingsResponse) {
+        val settings = response.inputSettings ?: return
+        if (source.kind == "ffmpeg_source" && settings.has("looping")) {
+            source.isLooping = settings["looping"].asBoolean
+        } else if (source.kind == "vlc_source" && settings.has("loop")) {
+            source.isLooping = settings["loop"].asBoolean
+        }
     }
 
     private fun responsePlaylistToTPlaylist(playlist: JsonArray): TPlayList {

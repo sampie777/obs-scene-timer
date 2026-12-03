@@ -356,7 +356,7 @@ private fun SceneSourceStatusSlot(
         modifier = Modifier.size(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (!state.isObsLocalhost || !state.autoCalculateBySources) {
+        if (!state.autoCalculateBySources) {
             return@Box
         }
 

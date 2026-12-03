@@ -1,8 +1,25 @@
 package nl.sajansen.obsscenetimer.obs
 
+import io.obswebsocket.community.client.OBSCommunicator
 import io.obswebsocket.community.client.OBSRemoteController
 import io.obswebsocket.community.client.WebSocketCloseCode
+import io.obswebsocket.community.client.authenticator.AuthenticatorImpl
+import io.obswebsocket.community.client.authenticator.NoOpAuthenticator
+import io.obswebsocket.community.client.listener.event.OBSEventListenerImpl
 import io.obswebsocket.community.client.listener.lifecycle.ReasonThrowable
+import io.obswebsocket.community.client.listener.lifecycle.communicator.CompositeCommunicatorLifecycleListener
+import io.obswebsocket.community.client.listener.lifecycle.communicator.DelegatingCommunicatorLifecycleListener
+import io.obswebsocket.community.client.listener.lifecycle.communicator.LoggingCommunicatorLifecycleListener
+import io.obswebsocket.community.client.listener.request.ObsRequestListenerImpl
+import io.obswebsocket.community.client.message.event.Event
+import io.obswebsocket.community.client.message.event.inputs.InputNameChangedEvent
+import io.obswebsocket.community.client.message.event.inputs.InputRemovedEvent
+import io.obswebsocket.community.client.message.event.mediainputs.MediaInputActionTriggeredEvent
+import io.obswebsocket.community.client.message.event.mediainputs.MediaInputPlaybackEndedEvent
+import io.obswebsocket.community.client.message.event.mediainputs.MediaInputPlaybackStartedEvent
+import io.obswebsocket.community.client.message.event.sceneitems.SceneItemCreatedEvent
+import io.obswebsocket.community.client.message.event.sceneitems.SceneItemEnableStateChangedEvent
+import io.obswebsocket.community.client.message.event.sceneitems.SceneItemRemovedEvent
 import io.obswebsocket.community.client.message.event.scenes.CurrentProgramSceneChangedEvent
 import io.obswebsocket.community.client.message.event.scenes.SceneListChangedEvent
 import nl.sajansen.obsscenetimer.AppState
@@ -11,6 +28,8 @@ import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Consumer
 
 object OBSClient {
     private var logger = LoggerFactory.getLogger(OBSClient::class.java.name)
@@ -40,17 +59,11 @@ object OBSClient {
         val builder = OBSRemoteController.builder()
             .host(Config.obsHost)
             .port(Config.obsPort)
-            .password(obsPassword)
             .connectionTimeout(3)
+            .communicator(createCommunicator(obsPassword))
             .lifecycle()
-            .onReady(OBSClient::onConnected)
-            .onDisconnect(OBSClient::onDisconnected)
-            .onClose(OBSClient::onConnectionFailed)
             .onControllerError(OBSClient::onControllerError)
-            .onCommunicatorError(OBSClient::onCommunicatorError)
             .and()
-            .registerEventListener(SceneListChangedEvent::class.java, OBSClient::onSceneListChanged)
-            .registerEventListener(CurrentProgramSceneChangedEvent::class.java, OBSClient::onCurrentProgramSceneChanged)
             .autoConnect(true)
 
         controller?.let { oldController ->
@@ -86,9 +99,54 @@ object OBSClient {
         }
     }
 
+    private fun createCommunicator(obsPassword: String?): OBSCommunicator {
+        val authenticator = if (obsPassword == null) NoOpAuthenticator() else AuthenticatorImpl(obsPassword)
+        val lifecycleListener = CompositeCommunicatorLifecycleListener(
+            listOf(
+                DelegatingCommunicatorLifecycleListener(
+                    null,
+                    null,
+                    null,
+                    Runnable { onConnected() },
+                    Consumer { onConnectionFailed(it) },
+                    Runnable { onDisconnected() },
+                    Consumer { onCommunicatorError(it) },
+                ),
+                LoggingCommunicatorLifecycleListener(),
+            )
+        )
+        val eventListeners = ConcurrentHashMap<Class<out Event<*>>, Consumer<*>>().apply {
+            registerEvent(SceneListChangedEvent::class.java, OBSClient::onSceneListChanged)
+            registerEvent(CurrentProgramSceneChangedEvent::class.java, OBSClient::onCurrentProgramSceneChanged)
+            registerEvent(MediaInputPlaybackStartedEvent::class.java, OBSClient::onMediaInputPlaybackStarted)
+            registerEvent(MediaInputPlaybackEndedEvent::class.java, OBSClient::onMediaInputPlaybackEnded)
+            registerEvent(MediaInputActionTriggeredEvent::class.java, OBSClient::onMediaInputActionTriggered)
+            registerEvent(SceneItemEnableStateChangedEvent::class.java, OBSClient::onSceneItemEnableStateChanged)
+            registerEvent(SceneItemCreatedEvent::class.java, OBSClient::onSceneItemCreated)
+            registerEvent(SceneItemRemovedEvent::class.java, OBSClient::onSceneItemRemoved)
+            registerEvent(InputNameChangedEvent::class.java, OBSClient::onInputNameChanged)
+            registerEvent(InputRemovedEvent::class.java, OBSClient::onInputRemoved)
+        }
+        return OBSCommunicator(
+            ObsGsonMessageTranslator(),
+            authenticator,
+            lifecycleListener,
+            ObsRequestListenerImpl(),
+            OBSEventListenerImpl(eventListeners),
+        )
+    }
+
+    private fun <T : Event<*>> ConcurrentHashMap<Class<out Event<*>>, Consumer<*>>.registerEvent(
+        eventClass: Class<T>,
+        handler: (T) -> Unit,
+    ) {
+        put(eventClass, Consumer<T> { handler(it) })
+    }
+
     fun stop(force: Boolean = false) {
         logger.info("Disconnecting with OBS (force stop=$force)")
         isForceStopped = force
+        ObsMediaSync.stop()
         OBSState.connectionStatus = OBSConnectionStatus.CLOSING
         AppState.refreshOBSStatus()
 
@@ -110,6 +168,7 @@ object OBSClient {
     }
 
     private fun processFailedConnection(message: String, reconnect: Boolean = true) {
+        ObsMediaSync.stop()
         OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
         OBSState.clientActivityStatus = null
         AppState.refreshOBSStatus()
@@ -168,9 +227,51 @@ object OBSClient {
         if (isForceStopped) return
 
         logger.debug("Processing scenes changed event for ${event.scenes.size} scenes")
-        if (isForceStopped) return
-
         ObsSceneProcessor.loadScenes()
+    }
+
+    private fun onMediaInputPlaybackStarted(event: MediaInputPlaybackStartedEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onMediaInputPlaybackStarted(event.inputName)
+    }
+
+    private fun onMediaInputPlaybackEnded(event: MediaInputPlaybackEndedEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onMediaInputPlaybackEnded(event.inputName)
+    }
+
+    private fun onMediaInputActionTriggered(event: MediaInputActionTriggeredEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onMediaInputActionTriggered(event.inputName, event.mediaAction)
+    }
+
+    private fun onSceneItemEnableStateChanged(event: SceneItemEnableStateChangedEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onSceneItemEnableStateChanged(
+            sceneName = event.sceneName,
+            sceneItemId = event.sceneItemId?.toInt(),
+            enabled = event.sceneItemEnabled,
+        )
+    }
+
+    private fun onSceneItemCreated(event: SceneItemCreatedEvent) {
+        if (isForceStopped) return
+        event.sceneName?.let { ObsSceneProcessor.reloadSceneItems(it) }
+    }
+
+    private fun onSceneItemRemoved(event: SceneItemRemovedEvent) {
+        if (isForceStopped) return
+        event.sceneName?.let { ObsSceneProcessor.reloadSceneItems(it) }
+    }
+
+    private fun onInputNameChanged(event: InputNameChangedEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onInputNameChanged(event.oldInputName, event.inputName)
+    }
+
+    private fun onInputRemoved(event: InputRemovedEvent) {
+        if (isForceStopped) return
+        ObsMediaSync.onInputRemoved(event.inputName)
     }
 
     private fun onControllerError(throwable: ReasonThrowable) {
@@ -198,6 +299,7 @@ object OBSClient {
         }
         logger.error("Failed to connect to OBS: $code (WebSocketCloseCode)")
 
+        ObsMediaSync.stop()
         OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
         OBSState.clientActivityStatus = null
         Notifications.add(
@@ -213,6 +315,7 @@ object OBSClient {
 
         if (isForceStopped) return
 
+        ObsMediaSync.stop()
         OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
         OBSState.clientActivityStatus = null
         AppState.refreshOBSStatus()
@@ -243,4 +346,5 @@ object OBSClient {
             Notifications.add("Could not get current scene: ${t.localizedMessage}", "OBS")
         }
     }
+
 }

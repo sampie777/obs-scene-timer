@@ -8,6 +8,8 @@ data class TSource(
     var playlist: TPlayList? = null,
     var settingsAreLoading: Boolean = false,
     var settingsLoaded: Boolean = false,
+    var sceneItemId: Int? = null,
+    var isLooping: Boolean = false,
 ) {
     fun copyTo(source: TSource) {
         source.name = this.name
@@ -16,5 +18,6 @@ data class TSource(
         source.playlist = this.playlist
         source.settingsAreLoading = this.settingsAreLoading
         source.settingsLoaded = this.settingsLoaded
+        source.isLooping = this.isLooping
     }
 }

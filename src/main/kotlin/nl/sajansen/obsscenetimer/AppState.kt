@@ -17,6 +17,7 @@ import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSClientStatus
 import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
 import nl.sajansen.obsscenetimer.obs.OBSState
+import nl.sajansen.obsscenetimer.obs.ObsMediaSync
 import nl.sajansen.obsscenetimer.remotesync.client.TimerClient
 import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import nl.sajansen.obsscenetimer.remotesync.server.ServerStatus
@@ -36,6 +37,8 @@ data class TimerUiState(
     val flashToken: Long = 0L,
     val countUpFontSize: Int = 80,
     val countDownFontSize: Int = 100,
+    val isPaused: Boolean = false,
+    val isLooping: Boolean = false,
 )
 
 data class ScenesUiState(
@@ -132,6 +135,9 @@ object AppState {
                 Config.timerFlashForRemainingTimeLessThan > 0 &&
                 remaining <= Config.timerFlashForRemainingTimeLessThan
 
+        val isPaused = !Config.remoteSyncClientEnabled && OBSSceneTimer.isPaused()
+        val isLooping = !Config.remoteSyncClientEnabled && ObsMediaSync.isActiveMediaLooping()
+
         _timerState.update { current ->
             current.copy(
                 elapsedSeconds = elapsed,
@@ -146,6 +152,8 @@ object AppState {
                 flashToken = if (shouldFlash) current.flashToken + 1 else current.flashToken,
                 countUpFontSize = Config.timerCountUpFontSize,
                 countDownFontSize = Config.timerCountDownFontSize,
+                isPaused = isPaused,
+                isLooping = isLooping,
             )
         }
 

@@ -13,6 +13,7 @@ fun resetConfig() {
     Config.mainWindowAlwaysOnTop = false
     Config.remoteSyncServerEnabled = false
     Config.autoCalculateSceneLimitsBySources = true
+    Config.liveMediaSyncEnabled = true
     Config.largeMinLimitForLimitApproaching = 60
     Config.smallMinLimitForLimitApproaching = 20
     Config.smallTimeDifferenceForLimitApproaching = 10

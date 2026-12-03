@@ -114,6 +114,24 @@ class ConfigFormState {
                 }
             },
         ),
+        ConfigFieldItem.BooleanField(
+            key = "liveMediaSyncEnabled",
+            label = "Sync timer with live OBS media playback",
+            tooltip = "Query OBS media cursor, pause, and loop state for active media sources (also works with remote OBS)",
+            onSave = { newValue ->
+                if (newValue != Config.liveMediaSyncEnabled) {
+                    Config.liveMediaSyncEnabled = newValue
+                    if (newValue) {
+                        nl.sajansen.obsscenetimer.obs.ObsMediaSync.onSceneChanged(
+                            nl.sajansen.obsscenetimer.obs.OBSState.currentScene
+                        )
+                    } else {
+                        nl.sajansen.obsscenetimer.obs.ObsMediaSync.stop()
+                    }
+                    AppState.refreshTimer()
+                }
+            },
+        ),
         ConfigFieldItem.Header("GUI"),
         ConfigFieldItem.ThemeField(
             key = "theme",
