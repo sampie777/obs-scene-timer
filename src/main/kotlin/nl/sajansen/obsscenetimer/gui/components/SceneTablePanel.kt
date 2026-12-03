@@ -301,7 +301,6 @@ private fun SceneTableRow(
                         text = scene.name,
                         fontSize = 15.sp,
                         fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                        fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
                         color = appColors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
