@@ -1,4 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
+import java.nio.file.Files
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -81,6 +84,22 @@ tasks.processResources {
     }
 }
 
+val macSigningIdentity = providers.environmentVariable("APPLE_SIGNING_IDENTITY")
+    .orElse(providers.gradleProperty("compose.desktop.mac.signing.identity"))
+    .orNull
+    ?.takeIf { it.isNotBlank() }
+
+val macCodesignIdentity = macSigningIdentity?.let { identity ->
+    if (identity.startsWith("Developer ID Application:") ||
+        identity.startsWith("Apple Distribution:") ||
+        identity.startsWith("Apple Development:")
+    ) {
+        identity
+    } else {
+        "Developer ID Application: $identity"
+    }
+}
+
 compose.desktop {
     application {
         mainClass = "nl.sajansen.obsscenetimer.ApplicationKt"
@@ -108,9 +127,76 @@ compose.desktop {
             macOS {
                 iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon.icns"))
                 bundleID = "nl.sajansen.obsscenetimer"
+                entitlementsFile.set(project.file("macos/entitlements.plist"))
+                runtimeEntitlementsFile.set(project.file("macos/entitlements.plist"))
+
+                if (macSigningIdentity != null) {
+                    signing {
+                        sign.set(true)
+                        identity.set(macSigningIdentity)
+                    }
+                }
             }
             linux {
                 iconFile.set(project.file("src/main/resources/nl/sajansen/obsscenetimer/icon-512.png"))
+            }
+        }
+    }
+}
+
+tasks.withType<AbstractProguardTask>().configureEach {
+    val identityForSigning = if (osName.contains("mac")) macCodesignIdentity else null
+    inputs.property("macSigningEnabled", identityForSigning != null)
+    if (identityForSigning == null) return@configureEach
+
+    doLast {
+        outputs.files.asFileTree.matching { include("**/*.jar") }.forEach { jarFile ->
+            val nativeEntries = ZipFile(jarFile).use { zip ->
+                zip.entries().asSequence()
+                    .filter { !it.isDirectory && (it.name.endsWith(".dylib", ignoreCase = true) || it.name.endsWith(".jnilib", ignoreCase = true)) }
+                    .map { it.name }
+                    .toList()
+            }
+            if (nativeEntries.isEmpty()) return@forEach
+
+            val tempDir = Files.createTempDirectory("macos-jar-sign-").toFile()
+            try {
+                ZipFile(jarFile).use { zip ->
+                    for (entryName in nativeEntries) {
+                        val outFile = tempDir.resolve(entryName)
+                        outFile.parentFile.mkdirs()
+                        zip.getInputStream(zip.getEntry(entryName)).use { input ->
+                            outFile.outputStream().use { output -> input.copyTo(output) }
+                        }
+
+                        val codesignProc = ProcessBuilder(
+                            "codesign",
+                            "--force",
+                            "--timestamp",
+                            "--options",
+                            "runtime",
+                            "--sign",
+                            identityForSigning,
+                            outFile.absolutePath,
+                        ).redirectErrorStream(true).start()
+                        val codesignOutput = codesignProc.inputStream.bufferedReader().readText()
+                        if (codesignProc.waitFor() != 0) {
+                            error("Failed to codesign '$entryName' in '${jarFile.name}': $codesignOutput")
+                        }
+                    }
+                }
+
+                val jarCommand = mutableListOf("jar", "uf", jarFile.absolutePath).apply { addAll(nativeEntries) }
+                val jarProc = ProcessBuilder(jarCommand)
+                    .directory(tempDir)
+                    .redirectErrorStream(true)
+                    .start()
+                val jarOutput = jarProc.inputStream.bufferedReader().readText()
+                if (jarProc.waitFor() != 0) {
+                    error("Failed to repack signed natives into '${jarFile.name}': $jarOutput")
+                }
+            } finally {
+                tempDir.deleteRecursively()
             }
         }
     }
