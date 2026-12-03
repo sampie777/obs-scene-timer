@@ -41,6 +41,7 @@ object OBSClient {
     fun isRunning() = isRunning
     private var isForceStopped: Boolean = false
     private var connectionRetryTimer: Timer? = null
+    internal var sceneSwitcher: ((String) -> Unit)? = null
 
     fun start() {
         if (Config.remoteSyncClientEnabled || isForceStopped) {
@@ -347,4 +348,33 @@ object OBSClient {
         }
     }
 
+    fun switchToScene(sceneName: String) {
+        if (Config.remoteSyncClientEnabled || isForceStopped) return
+
+        logger.info("Switching OBS scene to: $sceneName")
+        try {
+            val customSwitcher = sceneSwitcher
+            if (customSwitcher != null) {
+                customSwitcher.invoke(sceneName)
+                return
+            }
+
+            val activeController = controller
+            if (activeController == null) {
+                logger.warn("Cannot switch OBS scene to '$sceneName': OBS controller is not initialized")
+                return
+            }
+
+            activeController.setCurrentProgramScene(sceneName) { response ->
+                if (!response.isSuccessful) {
+                    logger.warn("Failed to switch OBS scene to '$sceneName'")
+                    Notifications.add("Could not switch OBS scene to '$sceneName'", "OBS")
+                }
+            }
+        } catch (t: Throwable) {
+            logger.error("Failed to switch OBS scene to '$sceneName'. ${t.localizedMessage}")
+            Rollbar.error(t, mapOf("sceneName" to sceneName), "Failed to switch OBS scene")
+            Notifications.add("Could not switch OBS scene to '$sceneName': ${t.localizedMessage}", "OBS")
+        }
+    }
 }

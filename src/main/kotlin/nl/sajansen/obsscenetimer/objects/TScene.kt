@@ -13,6 +13,8 @@ class TScene {
     @Volatile
     var timeLimit: Int? = null
     val groups: MutableSet<Int> = mutableSetOf()
+    @Volatile
+    var autoAdvanceToNextScene: Boolean = false
 
     var sourcesAreLoading = false
     var sourcesAreLoaded = false
@@ -22,6 +24,7 @@ class TScene {
             return TScene(jsonTScene.name).apply {
                 timeLimit = jsonTScene.timeLimit
                 groups.addAll(jsonTScene.groups)
+                autoAdvanceToNextScene = jsonTScene.autoAdvanceToNextScene
             }
         }
     }
@@ -110,7 +113,8 @@ class TScene {
         return Json.TScene(
             name = name,
             timeLimit = timeLimit,
-            groups = groups
+            groups = groups,
+            autoAdvanceToNextScene = autoAdvanceToNextScene,
         )
     }
 }
@@ -123,7 +127,8 @@ class Json {
     data class TScene(
         val name: String,
         var timeLimit: Int?,
-        val groups: Set<Int>
+        val groups: Set<Int>,
+        val autoAdvanceToNextScene: Boolean = false,
     )
 
     data class GroupNames(

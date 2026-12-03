@@ -23,8 +23,15 @@ class ObsSceneProcessorTest {
         OBSSceneTimer.resetValue()
         OBSState.currentScene = TScene("")
         OBSState.scenes.clear()
+        OBSState.connectionStatus = OBSConnectionStatus.UNKNOWN
+        OBSClient.sceneSwitcher = null
         Notifications.clear()
         AppState.refreshAll()
+    }
+
+    @AfterTest
+    fun after() {
+        OBSClient.sceneSwitcher = null
     }
 
     @Test
@@ -251,6 +258,7 @@ class ObsSceneProcessorTest {
         assertEquals(2, source.file!!.duration)
         assertEquals(0, Notifications.list.size)
     }
+
     @Test
     fun testRemoteObsProcessGetInputSettingsParsesLoopingAndPreservesLiveDuration() {
         Config.obsHost = "192.168.1.99"
@@ -291,5 +299,76 @@ class ObsSceneProcessorTest {
 
         assertTrue(source.isLooping)
         assertTrue(source.settingsLoaded)
+    }
+
+    @Test
+    fun testProcessOBSScenesPreservesAutoAdvanceToNextScene() {
+        Config.autoCalculateSceneLimitsBySources = false
+        Config.sceneProperties.tScenes.add(
+            Json.TScene(name = "Scene 2", timeLimit = 15, groups = emptySet(), autoAdvanceToNextScene = true)
+        )
+        OBSState.scenes.add(TScene("Scene 1").apply { autoAdvanceToNextScene = true })
+
+        val scenes = arrayListOf<Scene>(
+            SceneMock("Scene 1"),
+            SceneMock("Scene 2"),
+            SceneMock("Scene 3"),
+        )
+
+        ObsSceneProcessor.processOBSScenesToOBSStateScenes(scenes)
+
+        assertTrue(OBSState.scenes[0].autoAdvanceToNextScene)
+        assertTrue(OBSState.scenes[1].autoAdvanceToNextScene)
+        assertFalse(OBSState.scenes[2].autoAdvanceToNextScene)
+    }
+
+    @Test
+    fun testAutoAdvanceToNextSceneIfEnabledSwitchesWhenNotLastScene() {
+        val scene1 = TScene("Scene 1", timeLimit = 10).apply { autoAdvanceToNextScene = true }
+        val scene2 = TScene("Scene 2", timeLimit = 20)
+        OBSState.scenes.addAll(listOf(scene1, scene2))
+        OBSState.currentScene = scene1
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+
+        val switchedTo = mutableListOf<String>()
+        OBSClient.sceneSwitcher = { switchedTo.add(it) }
+
+        ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
+
+        assertEquals(listOf("Scene 2"), switchedTo)
+    }
+
+    @Test
+    fun testAutoAdvanceToNextSceneDoesNothingWhenDisabledOrOnLastSceneOrDisconnected() {
+        val scene1 = TScene("Scene 1", timeLimit = 10).apply { autoAdvanceToNextScene = false }
+        val scene2 = TScene("Scene 2", timeLimit = 20).apply { autoAdvanceToNextScene = true }
+        OBSState.scenes.addAll(listOf(scene1, scene2))
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+
+        val switchedTo = mutableListOf<String>()
+        OBSClient.sceneSwitcher = { switchedTo.add(it) }
+
+        // Disabled on scene1
+        OBSState.currentScene = scene1
+        ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
+        assertTrue(switchedTo.isEmpty())
+
+        // Last scene (scene2)
+        OBSState.currentScene = scene2
+        ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
+        assertTrue(switchedTo.isEmpty())
+
+        // Disconnected on enabled non-last scene
+        scene1.autoAdvanceToNextScene = true
+        OBSState.currentScene = scene1
+        OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
+        ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
+        assertTrue(switchedTo.isEmpty())
+
+        // Remote sync client mode
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+        Config.remoteSyncClientEnabled = true
+        ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
+        assertTrue(switchedTo.isEmpty())
     }
 }

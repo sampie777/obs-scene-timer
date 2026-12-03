@@ -4,6 +4,7 @@ import getTimeAsClock
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.obs.ObsSceneProcessor
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
 import org.slf4j.LoggerFactory
 import java.util.TimerTask
@@ -31,6 +32,7 @@ object OBSSceneTimer {
     private var lastNotifiedSeconds = 0L
     private var timerGeneration = 0L
     private var paused = false
+    private var autoAdvanceTriggered = false
 
     internal var nanoTimeProvider: () -> Long = System::nanoTime
 
@@ -117,6 +119,7 @@ object OBSSceneTimer {
         val clampedCursorMs = max(0L, cursorMillis)
         val cursorSeconds = clampedCursorMs / 1000L
 
+        var shouldAutoAdvance = false
         val shouldNotify = synchronized(this) {
             val now = nanoTimeProvider()
             if (isPlaying) {
@@ -129,6 +132,7 @@ object OBSSceneTimer {
                 val needsReanchor = forceResync || wasPaused || currentStart == null || driftMs >= MEDIA_DRIFT_THRESHOLD_MS
 
                 if (!needsReanchor) {
+                    shouldAutoAdvance = consumeAutoAdvanceIfReachedLocked(cursorSeconds)
                     return@synchronized false
                 }
 
@@ -143,6 +147,10 @@ object OBSSceneTimer {
                 val changed = wasPaused || (cursorSeconds != lastNotifiedSeconds)
                 lastNotifiedSeconds = cursorSeconds
 
+                if (maxTimerValue > 0L && cursorSeconds < maxTimerValue) {
+                    autoAdvanceTriggered = false
+                }
+                shouldAutoAdvance = consumeAutoAdvanceIfReachedLocked(cursorSeconds)
                 scheduleNextTick(timerGeneration, newStartNanos, cursorSeconds, now)
                 changed
             } else {
@@ -158,12 +166,19 @@ object OBSSceneTimer {
                 lastNotifiedSeconds = cursorSeconds
                 paused = true
 
+                if (maxTimerValue > 0L && cursorSeconds < maxTimerValue) {
+                    autoAdvanceTriggered = false
+                }
+                shouldAutoAdvance = consumeAutoAdvanceIfReachedLocked(cursorSeconds)
                 wasRunning || !wasPaused || valueChanged
             }
         }
 
         if (shouldNotify) {
             AppState.refreshTimer()
+        }
+        if (shouldAutoAdvance) {
+            ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
         }
     }
 
@@ -176,22 +191,29 @@ object OBSSceneTimer {
     }
 
     fun increase() {
-        synchronized(this) {
+        val shouldAutoAdvance = synchronized(this) {
             val startNanos = startTimeNanos
-            if (startNanos == null) {
+            val elapsed = if (startNanos == null) {
                 timerValue++
-                return
+                timerValue
+            } else {
+                val shiftedStart = startNanos - NANOS_PER_SECOND
+                startTimeNanos = shiftedStart
+                calculateElapsedSeconds(shiftedStart).also {
+                    timerValue = it
+                    lastNotifiedSeconds = it
+                }
             }
+            consumeAutoAdvanceIfReachedLocked(elapsed)
+        }
 
-            val shiftedStart = startNanos - NANOS_PER_SECOND
-            startTimeNanos = shiftedStart
-            val elapsed = calculateElapsedSeconds(shiftedStart)
-            timerValue = elapsed
-            lastNotifiedSeconds = elapsed
+        if (shouldAutoAdvance) {
+            ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
         }
     }
 
     internal fun onTimerTick(expectedGeneration: Long? = null) {
+        var shouldAutoAdvance = false
         val shouldNotify = synchronized(this) {
             if (expectedGeneration != null && expectedGeneration != timerGeneration) {
                 return
@@ -207,6 +229,8 @@ object OBSSceneTimer {
                 lastNotifiedSeconds = elapsedSeconds
             }
 
+            shouldAutoAdvance = consumeAutoAdvanceIfReachedLocked(elapsedSeconds)
+
             if (expectedGeneration != null) {
                 scheduleNextTick(expectedGeneration, startNanos, elapsedSeconds, now)
             }
@@ -215,6 +239,9 @@ object OBSSceneTimer {
 
         if (shouldNotify) {
             AppState.refreshTimer()
+        }
+        if (shouldAutoAdvance) {
+            ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
         }
     }
 
@@ -238,10 +265,28 @@ object OBSSceneTimer {
         paused = false
     }
 
+    fun resetAutoAdvance() {
+        synchronized(this) {
+            autoAdvanceTriggered = false
+        }
+    }
+
+    private fun consumeAutoAdvanceIfReachedLocked(elapsedSeconds: Long): Boolean {
+        if (Config.remoteSyncClientEnabled || maxTimerValue <= 0L) {
+            return false
+        }
+        if (elapsedSeconds < maxTimerValue || autoAdvanceTriggered) {
+            return false
+        }
+        autoAdvanceTriggered = true
+        return true
+    }
+
     private fun resetValueLocked() {
         timerValue = 0L
         lastNotifiedSeconds = 0L
         paused = false
+        autoAdvanceTriggered = false
         if (startTimeNanos != null) {
             startTimeNanos = nanoTimeProvider() + calculateStartOffsetNanos()
         }
@@ -283,7 +328,13 @@ object OBSSceneTimer {
     }
 
     fun setMaxTimerValue(value: Long) {
-        maxTimerValue = value
+        synchronized(this) {
+            maxTimerValue = value
+            val currentElapsed = startTimeNanos?.let { calculateElapsedSeconds(it) } ?: timerValue
+            if (value <= 0L || currentElapsed < value) {
+                autoAdvanceTriggered = false
+            }
+        }
     }
 
     fun getMaxTimerValue(): Long {

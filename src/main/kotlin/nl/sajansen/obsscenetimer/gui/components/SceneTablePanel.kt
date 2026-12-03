@@ -274,19 +274,38 @@ private fun SceneTableRow(
             .testTag("scene_row_${scene.name}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppTooltip(
-            text = tooltip,
+        Row(
             modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = scene.name,
-                fontSize = 15.sp,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
-                color = appColors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            AppTooltip(
+                text = tooltip,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = scene.name,
+                    fontSize = 15.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
+                    color = appColors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (scene.autoAdvanceToNextScene) {
+                Spacer(Modifier.width(6.dp))
+                AppTooltip(text = "Auto-advance to next scene enabled") {
+                    Icon(
+                        imageVector = AppIcons.SkipNext,
+                        contentDescription = "Auto-advance enabled",
+                        tint = appColors.mutedText,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .testTag("scene_auto_advance_${scene.name}"),
+                    )
+                }
+            }
         }
 
         BasicTextField(

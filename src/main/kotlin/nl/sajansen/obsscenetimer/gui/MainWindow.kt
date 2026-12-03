@@ -202,6 +202,7 @@ fun MainWindow(
 
     var showConfigDialog by remember { mutableStateOf(false) }
     var showGroupingDialog by remember { mutableStateOf(false) }
+    var showAutoAdvanceDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showScannerDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
@@ -343,6 +344,11 @@ fun MainWindow(
                     onClick = { showGroupingDialog = true },
                 )
                 Item(
+                    text = "Auto-advance settings",
+                    mnemonic = 'A',
+                    onClick = { showAutoAdvanceDialog = true },
+                )
+                Item(
                     text = "Network Scanner",
                     mnemonic = 'W',
                     shortcut = shortcuts.networkScanner,
@@ -425,6 +431,12 @@ fun MainWindow(
                 GroupingDialog(
                     scenesState = scenesState,
                     onClose = { showGroupingDialog = false },
+                )
+            }
+            if (showAutoAdvanceDialog) {
+                AutoAdvanceDialog(
+                    scenesState = scenesState,
+                    onClose = { showAutoAdvanceDialog = false },
                 )
             }
             if (showNotificationsDialog) {

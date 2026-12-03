@@ -3,6 +3,9 @@ package nl.sajansen.obsscenetimer.objects
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.config.PropertyLoader
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.obs.OBSClient
+import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
+import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.resetConfig
 import java.nio.file.Files
 import kotlin.test.*
@@ -17,12 +20,17 @@ class OBSSceneTimerTest {
         OBSSceneTimer.resetValue()
         OBSSceneTimer.setMaxTimerValue(0)
         OBSSceneTimer.nanoTimeProvider = System::nanoTime
+        OBSState.scenes.clear()
+        OBSState.currentScene = TScene("")
+        OBSState.connectionStatus = OBSConnectionStatus.UNKNOWN
+        OBSClient.sceneSwitcher = null
     }
 
     @AfterTest
     fun after() {
         OBSSceneTimer.stop()
         OBSSceneTimer.nanoTimeProvider = System::nanoTime
+        OBSClient.sceneSwitcher = null
     }
 
     @Test
@@ -176,6 +184,7 @@ class OBSSceneTimerTest {
         OBSSceneTimer.onTimerTick()
         assertEquals(1L, OBSSceneTimer.getValue())
     }
+
     @Test
     fun testSyncToMediaDriftPauseResumeAndLoop() {
         var fakeNowNanos = 10_000_000_000L
@@ -214,5 +223,92 @@ class OBSSceneTimerTest {
         // Loop back to 0s resets cursor
         OBSSceneTimer.syncToMedia(cursorMillis = 150L, isPlaying = true, forceResync = true)
         assertEquals(0L, OBSSceneTimer.getValue())
+    }
+
+    @Test
+    fun testAutoAdvanceTriggersOnceWhenCountdownReachesZeroAndResetsOnTimerReset() {
+        var fakeNowNanos = 10_000_000_000L
+        OBSSceneTimer.nanoTimeProvider = { fakeNowNanos }
+        Config.timerStartDelay = 0L
+
+        val scene1 = TScene("Scene 1", timeLimit = 5).apply { autoAdvanceToNextScene = true }
+        val scene2 = TScene("Scene 2", timeLimit = 10)
+        OBSState.scenes.addAll(listOf(scene1, scene2))
+        OBSState.currentScene = scene1
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+
+        val switchedTo = mutableListOf<String>()
+        OBSClient.sceneSwitcher = { switchedTo.add(it) }
+
+        OBSSceneTimer.reset()
+        OBSSceneTimer.setMaxTimerValue(5)
+
+        fakeNowNanos += 4_000_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertTrue(switchedTo.isEmpty())
+
+        fakeNowNanos += 1_000_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(listOf("Scene 2"), switchedTo)
+
+        // Subsequent ticks on the same countdown do not trigger again
+        fakeNowNanos += 2_000_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(listOf("Scene 2"), switchedTo)
+
+        // Extending limit allows triggering again at the new limit
+        OBSSceneTimer.setMaxTimerValue(10)
+        fakeNowNanos += 3_000_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(listOf("Scene 2", "Scene 2"), switchedTo)
+
+        // Resetting timer resets the trigger state
+        OBSSceneTimer.reset()
+        OBSSceneTimer.setMaxTimerValue(5)
+        fakeNowNanos += 5_000_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(listOf("Scene 2", "Scene 2", "Scene 2"), switchedTo)
+    }
+
+    @Test
+    fun testAutoAdvanceDoesNotTriggerWhenMaxTimerValueIsZero() {
+        var fakeNowNanos = 10_000_000_000L
+        OBSSceneTimer.nanoTimeProvider = { fakeNowNanos }
+        Config.timerStartDelay = 0L
+
+        val scene1 = TScene("Scene 1", timeLimit = 0).apply { autoAdvanceToNextScene = true }
+        val scene2 = TScene("Scene 2", timeLimit = 10)
+        OBSState.scenes.addAll(listOf(scene1, scene2))
+        OBSState.currentScene = scene1
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+
+        val switchedTo = mutableListOf<String>()
+        OBSClient.sceneSwitcher = { switchedTo.add(it) }
+
+        OBSSceneTimer.reset()
+        OBSSceneTimer.setMaxTimerValue(0)
+        fakeNowNanos += 5_000_000_000L
+        OBSSceneTimer.onTimerTick()
+
+        assertTrue(switchedTo.isEmpty())
+    }
+
+    @Test
+    fun testAutoAdvanceTriggersWhenSyncToMediaReachesMaxDuration() {
+        val scene1 = TScene("Scene 1", timeLimit = 10).apply { autoAdvanceToNextScene = true }
+        val scene2 = TScene("Scene 2", timeLimit = 10)
+        OBSState.scenes.addAll(listOf(scene1, scene2))
+        OBSState.currentScene = scene1
+        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+
+        val switchedTo = mutableListOf<String>()
+        OBSClient.sceneSwitcher = { switchedTo.add(it) }
+
+        OBSSceneTimer.setMaxTimerValue(10)
+        OBSSceneTimer.syncToMedia(cursorMillis = 5_000L, isPlaying = true, forceResync = true)
+        assertTrue(switchedTo.isEmpty())
+
+        OBSSceneTimer.syncToMedia(cursorMillis = 10_000L, isPlaying = false, forceResync = true)
+        assertEquals(listOf("Scene 2"), switchedTo)
     }
 }

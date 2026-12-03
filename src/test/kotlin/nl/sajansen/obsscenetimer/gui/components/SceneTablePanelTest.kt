@@ -285,4 +285,40 @@ class SceneTablePanelTest {
         onNodeWithTag("scene_search_input").assertDoesNotExist()
         onNodeWithText("No scenes available").assertIsDisplayed()
     }
+
+    @Test
+    fun testSceneTableShowsAutoAdvanceIndicatorOnlyWhenEnabled() = runComposeUiTest {
+        val enabledScene = TScene("A", timeLimit = 10).apply {
+            autoAdvanceToNextScene = true
+        }
+        val enabledLongScene = TScene("Longer Enabled Scene Name", timeLimit = 15).apply {
+            autoAdvanceToNextScene = true
+        }
+        val disabledScene = TScene("Disabled Scene", timeLimit = 20)
+
+        setContent {
+            AppTheme {
+                Box(modifier = Modifier.width(500.dp)) {
+                    SceneTablePanel(
+                        state = ScenesUiState(scenes = listOf(enabledScene, enabledLongScene, disabledScene))
+                    )
+                }
+            }
+        }
+
+        onNodeWithTag("scene_auto_advance_A").assertIsDisplayed()
+        onNodeWithTag("scene_auto_advance_Longer Enabled Scene Name").assertIsDisplayed()
+        onNodeWithTag("scene_auto_advance_Disabled Scene").assertDoesNotExist()
+
+        val enabledInputBounds = onNodeWithTag("scene_input_A").fetchSemanticsNode().boundsInRoot
+        val disabledInputBounds = onNodeWithTag("scene_input_Disabled Scene").fetchSemanticsNode().boundsInRoot
+        assertEquals(disabledInputBounds.left, enabledInputBounds.left, 0.5f)
+        assertEquals(disabledInputBounds.right, enabledInputBounds.right, 0.5f)
+
+        val shortIconBounds = onNodeWithTag("scene_auto_advance_A").fetchSemanticsNode().boundsInRoot
+        val longIconBounds = onNodeWithTag("scene_auto_advance_Longer Enabled Scene Name").fetchSemanticsNode().boundsInRoot
+        assertEquals(longIconBounds.left, shortIconBounds.left, 0.5f)
+        assertEquals(longIconBounds.right, shortIconBounds.right, 0.5f)
+        assertTrue(shortIconBounds.right < enabledInputBounds.left)
+    }
 }

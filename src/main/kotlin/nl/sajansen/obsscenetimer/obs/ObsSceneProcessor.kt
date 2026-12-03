@@ -62,6 +62,8 @@ object ObsSceneProcessor {
 
         if (!isSameGroup) {
             OBSSceneTimer.reset()
+        } else {
+            OBSSceneTimer.resetAutoAdvance()
         }
 
         OBSSceneTimer.setMaxTimerValue(newScene.getFinalTimeLimit().toLong())
@@ -70,6 +72,25 @@ object ObsSceneProcessor {
 
         SceneLogger.log(OBSState.currentScene.name)
         ObsMediaSync.onSceneChanged(newScene)
+    }
+
+    fun autoAdvanceToNextSceneIfEnabled() {
+        if (Config.remoteSyncClientEnabled) return
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED) return
+
+        val currentScene = OBSState.currentScene
+        val activeScene = OBSState.scenes.find { it.name == currentScene.name } ?: currentScene
+        if (!activeScene.autoAdvanceToNextScene) return
+
+        val currentIndex = OBSState.scenes.indexOfFirst { it.name == activeScene.name }
+        if (currentIndex < 0 || currentIndex + 1 >= OBSState.scenes.size) {
+            logger.debug("No next scene available after '${activeScene.name}' for auto-advance")
+            return
+        }
+
+        val nextScene = OBSState.scenes[currentIndex + 1]
+        logger.info("Countdown reached 0 for '${activeScene.name}', auto-advancing to '${nextScene.name}'")
+        OBSClient.switchToScene(nextScene.name)
     }
 
     fun loadScenes() {
@@ -122,12 +143,14 @@ object ObsSceneProcessor {
                 ?.let { oldScene ->
                     tScene.timeLimit = oldScene.timeLimit
                     tScene.setGroupsFrom(oldScene)
+                    tScene.autoAdvanceToNextScene = oldScene.autoAdvanceToNextScene
                 }
             // Else (if not available), copy properties from config, if available
                 ?: Config.sceneProperties.tScenes.find { it.name == tScene.name }
                     ?.let { configScene ->
                         tScene.timeLimit = configScene.timeLimit
                         tScene.setGroups(configScene.groups)
+                        tScene.autoAdvanceToNextScene = configScene.autoAdvanceToNextScene
                     }
         }
 
