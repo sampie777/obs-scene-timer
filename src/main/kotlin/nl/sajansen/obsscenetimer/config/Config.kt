@@ -13,6 +13,41 @@ data class ConfigPoint(val x: Int, val y: Int)
 
 data class ConfigDimension(val width: Int, val height: Int)
 
+object GroupColorPalette {
+    val defaultHexColors: List<String> = listOf(
+        "#EF4444", // Red
+        "#3B82F6", // Blue
+        "#22C55E", // Green
+        "#F59E0B", // Amber
+        "#A855F7", // Purple
+        "#06B6D4", // Cyan
+        "#EC4899", // Pink
+        "#84CC16", // Lime
+        "#6366F1", // Indigo
+        "#F97316", // Orange
+        "#14B8A6", // Teal
+        "#EAB308", // Yellow
+        "#F43F5E", // Rose
+        "#0EA5E9", // Sky
+        "#8B5CF6", // Violet
+        "#94A3B8", // Slate
+    )
+
+    fun defaultHex(groupNumber: Int): String {
+        val index = (groupNumber - 1).coerceAtLeast(0) % defaultHexColors.size
+        return defaultHexColors[index]
+    }
+
+    fun normalizeHex(hex: String): String? {
+        val trimmed = hex.trim()
+        val raw = if (trimmed.startsWith("#")) trimmed.substring(1) else trimmed
+        if (raw.length != 6 || !raw.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return null
+        }
+        return "#${raw.uppercase()}"
+    }
+}
+
 object Config {
     private val logger = LoggerFactory.getLogger(toString())
 
@@ -42,6 +77,7 @@ object Config {
     var groupCount: Int = -1
     var sceneProperties: Json.TScenes = Json.TScenes(ArrayList())
     var groupNames: Json.GroupNames = Json.GroupNames(HashMap())
+    var groupColors: Json.GroupColors = Json.GroupColors(HashMap())
 
     // Logging
     var enableSceneTimestampLogger: Boolean = false
@@ -165,6 +201,20 @@ object Config {
         groupNames.names[groupNumber] = trimmed
     }
 
+    fun getGroupColorHex(groupNumber: Int): String {
+        return groupColors.colors[groupNumber]?.let { GroupColorPalette.normalizeHex(it) }
+            ?: GroupColorPalette.defaultHex(groupNumber)
+    }
+
+    fun setGroupColorHex(groupNumber: Int, hex: String?) {
+        val normalized = hex?.let { GroupColorPalette.normalizeHex(it) }
+        if (normalized == null || normalized == GroupColorPalette.defaultHex(groupNumber)) {
+            groupColors.colors.remove(groupNumber)
+            return
+        }
+        groupColors.colors[groupNumber] = normalized
+    }
+
     fun deleteGroup(groupNumber: Int, currentGroupCount: Int, scenes: Collection<TScene> = emptyList()) {
         (OBSState.scenes + scenes).distinct().forEach { scene ->
             scene.setGroups(shiftGroupsAfterDeletion(scene.groups, groupNumber))
@@ -185,6 +235,16 @@ object Config {
         }
         groupNames.names.clear()
         groupNames.names.putAll(updatedNames)
+
+        val updatedColors = HashMap<Int, String>()
+        groupColors.colors.forEach { (key, value) ->
+            when {
+                key < groupNumber -> updatedColors[key] = value
+                key > groupNumber -> updatedColors[key - 1] = value
+            }
+        }
+        groupColors.colors.clear()
+        groupColors.colors.putAll(updatedColors)
 
         groupCount = (currentGroupCount - 1).coerceAtLeast(0)
     }

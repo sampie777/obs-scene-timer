@@ -105,6 +105,9 @@ class ConfigTest {
         Config.setGroupName(1, "Intro")
         Config.setGroupName(2, "Middle")
         Config.setGroupName(3, "Outro")
+        Config.setGroupColorHex(1, "#14B8A6")
+        Config.setGroupColorHex(2, "#EC4899")
+        Config.setGroupColorHex(3, "#0EA5E9")
         Config.groupCount = 3
 
         Config.deleteGroup(groupNumber = 2, currentGroupCount = 3)
@@ -113,7 +116,30 @@ class ConfigTest {
         assertEquals("Intro", Config.getGroupName(1))
         assertEquals("Outro", Config.getGroupName(2))
         assertEquals("3", Config.getGroupName(3))
+        assertEquals("#14B8A6", Config.getGroupColorHex(1))
+        assertEquals("#0EA5E9", Config.getGroupColorHex(2))
+        assertEquals(GroupColorPalette.defaultHex(3), Config.getGroupColorHex(3))
         assertEquals(setOf(1), scene1.groups)
         assertEquals(setOf(2), scene2.groups)
+    }
+
+    @Test
+    fun testGroupColorsDefaultToPaletteAndSupportCustomOverrides() {
+        assertEquals(GroupColorPalette.defaultHex(1), Config.getGroupColorHex(1))
+        assertEquals(GroupColorPalette.defaultHex(17), GroupColorPalette.defaultHex(1))
+
+        Config.setGroupColorHex(1, " #12abef ")
+        assertEquals("#12ABEF", Config.getGroupColorHex(1))
+        assertEquals("#12ABEF", Config.groupColors.colors[1])
+
+        // Setting back to default removes explicit override
+        Config.setGroupColorHex(1, GroupColorPalette.defaultHex(1))
+        assertEquals(GroupColorPalette.defaultHex(1), Config.getGroupColorHex(1))
+        assertFalse(Config.groupColors.colors.containsKey(1))
+
+        Config.setGroupColorHex(2, "#F97316")
+        Config.setGroupColorHex(2, null)
+        assertEquals(GroupColorPalette.defaultHex(2), Config.getGroupColorHex(2))
+        assertFalse(Config.groupColors.colors.containsKey(2))
     }
 }

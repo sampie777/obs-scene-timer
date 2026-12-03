@@ -7,6 +7,7 @@ fun resetConfig() {
     Config.obsPort = 4455
     Config.sceneProperties.tScenes.clear()
     Config.groupNames.names.clear()
+    Config.groupColors.colors.clear()
     Config.groupCount = -1
     Config.remoteSyncClientEnabled = false
     Config.mainWindowsIsMaximized = false

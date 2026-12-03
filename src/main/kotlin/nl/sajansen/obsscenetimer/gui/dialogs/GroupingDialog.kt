@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -18,7 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,8 +44,10 @@ import androidx.compose.ui.unit.sp
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ScenesUiState
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.config.GroupColorPalette
 import nl.sajansen.obsscenetimer.gui.components.AppTooltip
 import nl.sajansen.obsscenetimer.gui.utils.AppIcons
+import nl.sajansen.obsscenetimer.gui.utils.GroupColors
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
 import org.slf4j.LoggerFactory
@@ -53,7 +58,7 @@ private val groupingLogger = LoggerFactory.getLogger("GroupingDialog")
 private val sceneColumnWidth = 140.dp
 private val groupColumnWidth = 36.dp
 private val editingGroupColumnWidth = 96.dp
-private val groupHeaderHeight = 112.dp
+private val groupHeaderHeight = 124.dp
 
 @Composable
 fun GroupingDialog(
@@ -107,18 +112,20 @@ fun GroupingDialogContent(
     var scrollToEndTrigger by remember { mutableStateOf(0) }
     var editingGroupNumber by remember { mutableStateOf<Int?>(null) }
     var editingText by remember { mutableStateOf(TextFieldValue("")) }
+    var colorPickerGroupNumber by remember { mutableStateOf<Int?>(null) }
 
     val groupAmount = if (scenes.size < 2) {
         0
     } else {
         val highestUsedGroup = scenes.flatMap { it.groups }.maxOrNull() ?: 0
         val highestNamedGroup = Config.groupNames.names.keys.maxOrNull() ?: 0
+        val highestColoredGroup = Config.groupColors.colors.keys.maxOrNull() ?: 0
         val baseGroupAmount = if (Config.groupCount >= 0) {
             Config.groupCount
         } else {
             min(scenes.size - 1, Config.maxGroups).coerceAtLeast(0)
         }
-        maxOf(baseGroupAmount, highestUsedGroup, highestNamedGroup)
+        maxOf(baseGroupAmount, highestUsedGroup, highestNamedGroup, highestColoredGroup)
     }
 
     LaunchedEffect(editingGroupNumber) {
@@ -147,6 +154,7 @@ fun GroupingDialogContent(
     }
 
     val startEdit: (Int) -> Unit = { groupNumber ->
+        colorPickerGroupNumber = null
         if (editingGroupNumber != groupNumber) {
             commitEdit()
             val currentName = Config.getGroupName(groupNumber)
@@ -159,6 +167,7 @@ fun GroupingDialogContent(
     }
 
     val deleteGroup: (Int) -> Unit = { groupNumber ->
+        colorPickerGroupNumber = null
         if (editingGroupNumber == groupNumber) {
             cancelEdit()
         } else {
@@ -309,6 +318,34 @@ fun GroupingDialogContent(
                                                 )
                                             }
                                         }
+                                        Spacer(Modifier.height(4.dp))
+                                        GroupColorDotButton(
+                                            groupNumber = groupNumber,
+                                            groupName = groupName,
+                                            expanded = colorPickerGroupNumber == groupNumber,
+                                            onOpen = {
+                                                val editing = editingGroupNumber
+                                                if (editing != null) {
+                                                    Config.setGroupName(editing, editingText.text)
+                                                    editingGroupNumber = null
+                                                    AppState.refreshGroups()
+                                                    Config.save()
+                                                }
+                                                colorPickerGroupNumber = groupNumber
+                                            },
+                                            onDismiss = {
+                                                if (colorPickerGroupNumber == groupNumber) {
+                                                    colorPickerGroupNumber = null
+                                                }
+                                            },
+                                            onSelectHex = { selectedHex ->
+                                                Config.setGroupColorHex(groupNumber, selectedHex)
+                                                AppState.refreshGroups()
+                                                Config.save()
+                                                colorPickerGroupNumber = null
+                                                revision++
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -530,6 +567,109 @@ private fun Modifier.vertical() = layout { measurable, constraints ->
             y = (placeable.width - placeable.height) / 2,
         ) {
             rotationZ = 90f
+        }
+    }
+}
+
+@Composable
+private fun GroupColorDotButton(
+    groupNumber: Int,
+    groupName: String,
+    expanded: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    onSelectHex: (String?) -> Unit,
+) {
+    val appColors = LocalAppThemeColors.current
+    val currentHex = Config.getGroupColorHex(groupNumber)
+    val currentColor = GroupColors.parseHexColor(currentHex)
+
+    Box(contentAlignment = Alignment.Center) {
+        AppTooltip(text = "Color for group $groupName (click to change)") {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)))
+                    .clickable(onClick = onOpen)
+                    .testTag("group_color_$groupNumber"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(currentColor)
+                        .border(1.dp, appColors.border.copy(alpha = 0.7f), CircleShape),
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismiss,
+            modifier = Modifier
+                .background(appColors.surface)
+                .border(1.dp, appColors.border, RoundedCornerShape(4.dp)),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "Group color",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = appColors.mutedText,
+                )
+                GroupColorPalette.defaultHexColors.chunked(4).forEach { rowHexes ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowHexes.forEach { hex ->
+                            val swatchColor = GroupColors.parseHexColor(hex)
+                            val isSelected = hex == currentHex
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) appColors.onSurface else appColors.border.copy(alpha = 0.6f),
+                                        shape = CircleShape,
+                                    )
+                                    .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)))
+                                    .clickable { onSelectHex(hex) }
+                                    .testTag("group_color_option_${groupNumber}_$hex"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSelected) {
+                                    val checkTint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White
+                                    Icon(
+                                        imageVector = AppIcons.Check,
+                                        contentDescription = "Selected color",
+                                        tint = checkTint,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (Config.groupColors.colors.containsKey(groupNumber)) {
+                    HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
+                    Text(
+                        text = "Reset to default",
+                        fontSize = 11.sp,
+                        color = appColors.link,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)))
+                            .clickable { onSelectHex(null) }
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
+                            .testTag("group_color_reset_$groupNumber"),
+                    )
+                }
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
@@ -27,6 +28,7 @@ import getTimeAsClock
 import nl.sajansen.obsscenetimer.ScenesUiState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.gui.utils.AppIcons
+import nl.sajansen.obsscenetimer.gui.utils.GroupColors
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.obs.OBSClientStatus
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
@@ -265,6 +267,8 @@ private fun SceneTableRow(
         "Group(s): ${scene.groups.sorted().joinToString(", ") { Config.getGroupName(it) }}"
     }
 
+    val groupDots = scene.groups.sorted().map { it to GroupColors.getColor(it) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -278,15 +282,28 @@ private fun SceneTableRow(
             text = tooltip,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
         ) {
-            Text(
-                text = scene.name,
-                fontSize = 15.sp,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
-                color = appColors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (groupDots.isNotEmpty()) {
+                    GroupColorDots(
+                        groupDots = groupDots,
+                        sceneName = scene.name,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = scene.name,
+                    fontSize = 15.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
+                    color = appColors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         BasicTextField(
@@ -399,6 +416,38 @@ private fun SceneSourceStatusSlot(
                         contentDescription = "Scene's items not loaded",
                         tint = appColors.warning,
                         modifier = Modifier.size(14.dp).testTag("scene_warning_${scene.name}"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupColorDots(
+    groupDots: List<Pair<Int, androidx.compose.ui.graphics.Color>>,
+    sceneName: String,
+    modifier: Modifier = Modifier,
+) {
+    val columns = groupDots.chunked(3)
+
+    Row(
+        modifier = modifier.testTag("scene_group_dots_$sceneName"),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        columns.forEach { columnDots ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                columnDots.forEach { (groupNumber, dotColor) ->
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                            .testTag("scene_group_dot_${sceneName}_$groupNumber"),
                     )
                 }
             }
