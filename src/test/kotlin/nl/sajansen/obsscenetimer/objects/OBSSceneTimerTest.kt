@@ -14,11 +14,13 @@ class OBSSceneTimerTest {
         resetConfig()
         Notifications.clear()
         OBSSceneTimer.stop()
+        OBSSceneTimer.nanoTimeProvider = System::nanoTime
     }
 
     @AfterTest
     fun after() {
         OBSSceneTimer.stop()
+        OBSSceneTimer.nanoTimeProvider = System::nanoTime
     }
 
     @Test
@@ -128,5 +130,48 @@ class OBSSceneTimerTest {
             PropertyLoader.writeToFile = originalWriteToFile
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun testMonotonicNanoTimeTrackingAcrossPausesAndStop() {
+        var fakeNowNanos = 10_000_000_000L
+        OBSSceneTimer.nanoTimeProvider = { fakeNowNanos }
+        Config.timerStartDelay = -300L
+
+        OBSSceneTimer.reset()
+        assertEquals(0L, OBSSceneTimer.getValue())
+
+        // At +700ms (with -300ms start delay), elapsed reaches 1s
+        fakeNowNanos += 700_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(1L, OBSSceneTimer.getValue())
+
+        // Simulate a 60.5s OS sleep / GC pause without intermediate ticks
+        fakeNowNanos += 60_500_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(61L, OBSSceneTimer.getValue())
+
+        // Stop freezes the elapsed time even if monotonic clock continues advancing
+        assertTrue(OBSSceneTimer.stop())
+        fakeNowNanos += 10_000_000_000L
+        assertEquals(61L, OBSSceneTimer.getValue())
+    }
+
+    @Test
+    fun testPositiveTimerStartDelayWithMonotonicTracking() {
+        var fakeNowNanos = 5_000_000_000L
+        OBSSceneTimer.nanoTimeProvider = { fakeNowNanos }
+        Config.timerStartDelay = 2000L
+
+        OBSSceneTimer.reset()
+        assertEquals(0L, OBSSceneTimer.getValue())
+
+        fakeNowNanos += 2_999_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(0L, OBSSceneTimer.getValue())
+
+        fakeNowNanos += 1_000_000L
+        OBSSceneTimer.onTimerTick()
+        assertEquals(1L, OBSSceneTimer.getValue())
     }
 }

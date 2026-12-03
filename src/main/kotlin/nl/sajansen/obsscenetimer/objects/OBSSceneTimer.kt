@@ -6,7 +6,11 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
 import org.slf4j.LoggerFactory
-import java.util.*
+import java.util.TimerTask
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
 class SceneTimerTask : TimerTask() {
@@ -20,10 +24,24 @@ object OBSSceneTimer {
     private val logger = LoggerFactory.getLogger(OBSSceneTimer::class.java.name)
 
     private var timerValue = 0L
+    @Volatile
     private var maxTimerValue = 0L
+    private var startTimeNanos: Long? = null
+    private var lastNotifiedSeconds = 0L
+    private var timerGeneration = 0L
 
-    private var timer = Timer()
+    internal var nanoTimeProvider: () -> Long = System::nanoTime
+
+    private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "OBSSceneTimer").apply {
+            isDaemon = true
+        }
+    }
+    private var scheduledTask: ScheduledFuture<*>? = null
+
     private const val timerIntervalSecond = 1000L
+    private const val NANOS_PER_SECOND = 1_000_000_000L
+    private const val MIN_RESCHEDULE_DELAY_NANOS = 1_000_000L
 
     var timerMessage: TimerMessage? = null
 
@@ -35,27 +53,39 @@ object OBSSceneTimer {
             return
         }
 
-        stop()
-        resetValue()
+        synchronized(this) {
+            stopLocked()
+            resetValueLocked()
 
-        timer.scheduleAtFixedRate(
-            SceneTimerTask(),
-            max(0, timerIntervalSecond + Config.timerStartDelay),
-            timerIntervalSecond
-        )
+            val now = nanoTimeProvider()
+            val startNanos = now + calculateStartOffsetNanos()
+            startTimeNanos = startNanos
+            lastNotifiedSeconds = 0L
+
+            val firstTargetNanos = startNanos + NANOS_PER_SECOND
+            val initialDelayNanos = max(0L, firstTargetNanos - now)
+            val generation = timerGeneration
+            scheduledTask = executor.schedule(
+                { onTimerTick(generation) },
+                initialDelayNanos,
+                TimeUnit.NANOSECONDS
+            )
+        }
     }
 
     fun resetValue() {
         logger.info("Resetting timer value")
-        timerValue = 0L
+        synchronized(this) {
+            resetValueLocked()
+        }
     }
 
     fun stop(): Boolean {
         try {
             logger.info("Trying to cancel timer")
-            timer.cancel()
-            timer.purge()
-            timer = Timer()
+            synchronized(this) {
+                stopLocked()
+            }
             logger.info("Timer canceled")
             return true
         } catch (e: Exception) {
@@ -66,14 +96,97 @@ object OBSSceneTimer {
     }
 
     fun increase() {
-        timerValue++
+        synchronized(this) {
+            val startNanos = startTimeNanos
+            if (startNanos == null) {
+                timerValue++
+                return
+            }
+
+            val shiftedStart = startNanos - NANOS_PER_SECOND
+            startTimeNanos = shiftedStart
+            val elapsed = calculateElapsedSeconds(shiftedStart)
+            timerValue = elapsed
+            lastNotifiedSeconds = elapsed
+        }
+    }
+
+    internal fun onTimerTick(expectedGeneration: Long? = null) {
+        val shouldNotify = synchronized(this) {
+            if (expectedGeneration != null && expectedGeneration != timerGeneration) {
+                return
+            }
+            val startNanos = startTimeNanos ?: return
+
+            val now = nanoTimeProvider()
+            val elapsedSeconds = calculateElapsedSeconds(startNanos, now)
+            timerValue = elapsedSeconds
+
+            val notify = elapsedSeconds != lastNotifiedSeconds
+            if (notify) {
+                lastNotifiedSeconds = elapsedSeconds
+            }
+
+            if (expectedGeneration != null) {
+                scheduleNextTick(expectedGeneration, startNanos, elapsedSeconds, now)
+            }
+            notify
+        }
+
+        if (shouldNotify) {
+            AppState.refreshTimer()
+        }
     }
 
     fun getValue(): Long {
         if (Config.remoteSyncClientEnabled) {
             return timerMessage?.elapsedTimeRaw ?: 0
         }
-        return timerValue
+        return synchronized(this) {
+            startTimeNanos?.let { calculateElapsedSeconds(it) } ?: timerValue
+        }
+    }
+
+    private fun stopLocked() {
+        timerGeneration++
+        scheduledTask?.cancel(false)
+        scheduledTask = null
+        startTimeNanos?.let {
+            timerValue = calculateElapsedSeconds(it)
+        }
+        startTimeNanos = null
+    }
+
+    private fun resetValueLocked() {
+        timerValue = 0L
+        lastNotifiedSeconds = 0L
+        if (startTimeNanos != null) {
+            startTimeNanos = nanoTimeProvider() + calculateStartOffsetNanos()
+        }
+    }
+
+    private fun calculateStartOffsetNanos(): Long {
+        val startOffsetMillis = max(0L, timerIntervalSecond + Config.timerStartDelay) - timerIntervalSecond
+        return TimeUnit.MILLISECONDS.toNanos(startOffsetMillis)
+    }
+
+    private fun calculateElapsedSeconds(startNanos: Long, nowNanos: Long = nanoTimeProvider()): Long {
+        return max(0L, (nowNanos - startNanos) / NANOS_PER_SECOND)
+    }
+
+    private fun scheduleNextTick(
+        generation: Long,
+        startNanos: Long,
+        currentElapsedSeconds: Long,
+        nowNanos: Long,
+    ) {
+        val nextTargetNanos = startNanos + (currentElapsedSeconds + 1L) * NANOS_PER_SECOND
+        val delayNanos = max(MIN_RESCHEDULE_DELAY_NANOS, nextTargetNanos - nowNanos)
+        scheduledTask = executor.schedule(
+            { onTimerTick(generation) },
+            delayNanos,
+            TimeUnit.NANOSECONDS
+        )
     }
 
     fun getRemainingTime(): Long {
