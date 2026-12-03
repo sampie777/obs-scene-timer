@@ -29,6 +29,7 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TimerState
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
+import nl.sajansen.obsscenetimer.themes.isMacOs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -101,7 +102,8 @@ fun TimerPanel(
                         color = targetForeground,
                     )
                 } else {
-                    AppTooltip(text = "Reset timer to 0 (Alt+R)") {
+                    val resetShortcutLabel = if (isMacOs()) "Option+R" else "Alt+R"
+                    AppTooltip(text = "Reset timer to 0 ($resetShortcutLabel)") {
                         OutlinedButton(
                             onClick = onResetTimer,
                             modifier = Modifier.testTag("reset_timer_button"),

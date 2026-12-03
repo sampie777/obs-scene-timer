@@ -200,6 +200,19 @@ fun MainWindow(
     var showScannerDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
 
+    val shortcuts = remember { AppKeyBindings.menuShortcuts() }
+    val currentOnExitApplication by rememberUpdatedState(onExitApplication)
+    DisposableEffect(Unit) {
+        val unregister = MacOsDesktopHandlers.register(
+            onOpenSettings = { showConfigDialog = true },
+            onOpenInfo = { showInfoDialog = true },
+            onQuit = { currentOnExitApplication() },
+        )
+        onDispose {
+            unregister()
+        }
+    }
+
     val defaultIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-512.png") }
     val orangeIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-orange-512.png") }
     val redIconImage = remember { loadBufferedImageResource("/nl/sajansen/obsscenetimer/icon-red-512.png") }
@@ -280,38 +293,38 @@ fun MainWindow(
                 Item(
                     text = "Reload scenes",
                     mnemonic = 'R',
-                    shortcut = KeyShortcut(Key.R, ctrl = true, alt = true),
+                    shortcut = shortcuts.reloadScenes,
                     onClick = { ObsSceneProcessor.loadScenes() },
                 )
                 Item(
                     text = "Notifications",
                     mnemonic = 'N',
-                    shortcut = KeyShortcut(Key.N, ctrl = true, alt = true),
+                    shortcut = shortcuts.notifications,
                     onClick = { showNotificationsDialog = true },
                 )
                 Item(
                     text = "Settings",
                     mnemonic = 'S',
-                    shortcut = KeyShortcut(Key.S, ctrl = true, alt = true),
+                    shortcut = shortcuts.settings,
                     onClick = { showConfigDialog = true },
                 )
                 Separator()
                 Item(
                     text = "Toggle fullscreen",
                     mnemonic = 'F',
-                    shortcut = KeyShortcut(Key.F11),
+                    shortcut = shortcuts.toggleFullscreen,
                     onClick = { AppState.toggleFullscreen() },
                 )
                 Item(
                     text = "Info",
                     mnemonic = 'I',
-                    shortcut = KeyShortcut(Key.I, ctrl = true, alt = true),
+                    shortcut = shortcuts.info,
                     onClick = { showInfoDialog = true },
                 )
                 Item(
                     text = "Quit",
                     mnemonic = 'Q',
-                    shortcut = KeyShortcut(Key.Q, ctrl = true),
+                    shortcut = shortcuts.quit,
                     onClick = onExitApplication,
                 )
             }
@@ -320,13 +333,13 @@ fun MainWindow(
                 Item(
                     text = "Group settings",
                     mnemonic = 'G',
-                    shortcut = KeyShortcut(Key.G, ctrl = true, alt = true),
+                    shortcut = shortcuts.groupSettings,
                     onClick = { showGroupingDialog = true },
                 )
                 Item(
                     text = "Network Scanner",
                     mnemonic = 'W',
-                    shortcut = KeyShortcut(Key.W, ctrl = true, alt = true),
+                    shortcut = shortcuts.networkScanner,
                     onClick = { showScannerDialog = true },
                 )
                 Menu("Remote sync", mnemonic = 'R') {
