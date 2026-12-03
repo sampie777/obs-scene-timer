@@ -22,35 +22,35 @@ fun main(args: Array<String>) {
     logger.info("Executing directory: " + getCurrentJarDirectory(Config).absolutePath)
     logger.info("Application data directory: " + getAppDataDirectory().absolutePath)
 
-    Config.enableWriteToFile(true)
-    Config.load()
-    Rollbar.enable(Config.enableAutomaticErrorReporting)
-    Config.save()
-
-    Theme.init()
-    applyMacOsApplicationAppearance(Theme.isDark())
-    AppState.refreshAll()
-
-    if ("--clear-update-history" in args) {
-        UpdateChecker().clearUpdateHistory()
-    }
-    UpdateChecker().checkForUpdates()
-
-    if (Config.remoteSyncClientEnabled) {
-        logger.info("Start up with remote sync client enabled")
-        TimerClient.connect("ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}")
-    } else {
-        if (Config.remoteSyncServerEnabled) {
-            logger.info("Start up with remote sync server enabled")
-            TimerServer.startServer()
-        }
-
-        if ("--offline" !in args) {
-            OBSClient.start()
-        }
-    }
-
     try {
+        Config.enableWriteToFile(true)
+        Config.load()
+        Rollbar.enable(Config.enableAutomaticErrorReporting)
+        Config.save()
+
+        Theme.init()
+        applyMacOsApplicationAppearance(Theme.isDark())
+        AppState.refreshAll()
+
+        if ("--clear-update-history" in args) {
+            UpdateChecker().clearUpdateHistory()
+        }
+        UpdateChecker().checkForUpdates()
+
+        if (Config.remoteSyncClientEnabled) {
+            logger.info("Start up with remote sync client enabled")
+            TimerClient.connect("ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}")
+        } else {
+            if (Config.remoteSyncServerEnabled) {
+                logger.info("Start up with remote sync server enabled")
+                TimerServer.startServer()
+            }
+
+            if ("--offline" !in args) {
+                OBSClient.start()
+            }
+        }
+
         application {
             MainWindow {
                 performApplicationExit()
@@ -58,8 +58,8 @@ fun main(args: Array<String>) {
         }
         performApplicationExit()
     } catch (t: Throwable) {
-        logger.error("Failed to initialize GUI. ${t.localizedMessage}")
-        Rollbar.error(t, "Failed to initialize GUI")
+        logger.error("Failed to start application. ${t.localizedMessage}", t)
+        Rollbar.error(t, "Failed to start application")
         t.printStackTrace()
         performApplicationExit()
     }

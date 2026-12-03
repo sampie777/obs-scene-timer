@@ -58,12 +58,12 @@ object TimerServer : Server() {
         if (!isSetup) {
             try {
                 setup()
-            } catch (e: Exception) {
-                logger.error("Failed to initialize timer server. ${e.localizedMessage}")
-                Rollbar.error(e, mapOf("port" to port), "Failed to initialize timer server")
-                e.printStackTrace()
+            } catch (t: Throwable) {
+                logger.error("Failed to initialize timer server. ${t.localizedMessage}", t)
+                Rollbar.error(t, mapOf("port" to port), "Failed to initialize timer server")
+                t.printStackTrace()
                 Notifications.add(
-                    "Failed to initialize server: ${e.localizedMessage}",
+                    "Failed to initialize server: ${t.localizedMessage}",
                     "Remote Sync",
                     severity = NotificationSeverity.ERROR,
                 )
@@ -94,12 +94,12 @@ object TimerServer : Server() {
         logger.info("Starting timer server")
         try {
             start()
-        } catch (e: Exception) {
-            logger.error("Failed to start timer server. ${e.localizedMessage}")
-            Rollbar.error(e, mapOf("port" to port), "Failed to start timer server")
-            e.printStackTrace()
+        } catch (t: Throwable) {
+            logger.error("Failed to start timer server. ${t.localizedMessage}", t)
+            Rollbar.error(t, mapOf("port" to port), "Failed to start timer server")
+            t.printStackTrace()
             Notifications.add(
-                "Could not start server: ${e.localizedMessage}",
+                "Could not start server: ${t.localizedMessage}",
                 "Remote Sync",
                 severity = NotificationSeverity.ERROR,
             )

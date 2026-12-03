@@ -19,11 +19,18 @@
     @com.google.gson.annotations.SerializedName <fields>;
 }
 
+# Enum reflection (EnumSet, EnumMap, Class.getEnumConstants, Gson, etc.)
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Jetty WebSocket annotated/reflected endpoints
 -keep class nl.sajansen.obsscenetimer.remotesync.server.EventServlet { *; }
 -keep class nl.sajansen.obsscenetimer.remotesync.server.EventSocket { *; }
 -keep class nl.sajansen.obsscenetimer.remotesync.client.TimerClientSocket { *; }
 -keep class org.eclipse.jetty.** { *; }
+-keep class javax.servlet.** { *; }
 
 # OBS WebSocket client (Gson DTOs and reflection)
 -keep class io.obswebsocket.** { *; }
