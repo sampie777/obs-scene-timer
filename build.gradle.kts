@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "nl.sajansen"
-version = "2.3.0-SNAPSHOT"
+version = "2.2.2"
 
 val appName = "OBS Scene Timer"
 val appAuthor = "Samuel-Anton Jansen"
