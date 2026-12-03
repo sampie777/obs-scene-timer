@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import getCurrentJarDirectory
 import jsonBuilder
 import nl.sajansen.obsscenetimer.objects.Json
+import nl.sajansen.obsscenetimer.utils.getAppDataDirectory
 import org.slf4j.LoggerFactory
 import java.awt.Color
 import java.awt.Dimension
@@ -17,13 +18,16 @@ import java.util.*
 object PropertyLoader {
     private val logger = LoggerFactory.getLogger(toString())
 
+    private const val PROPERTIES_FILE_NAME = "obs-scene-timer.properties"
+
     // En-/disables the creation of a properties file and writing to a properties file.
     // Leave disabled when running tests.
     var writeToFile: Boolean = false
 
-    private var userPropertiesFile = File(
-        getCurrentJarDirectory(this).absolutePath + File.separatorChar + "obs-scene-timer.properties"
-    )
+    private var userPropertiesFile = File(getAppDataDirectory(), PROPERTIES_FILE_NAME)
+    private var legacyPropertiesFile: File? = runCatching {
+        File(getCurrentJarDirectory(this), PROPERTIES_FILE_NAME)
+    }.getOrNull()
 
     private var userProperties = Properties()
 
@@ -39,11 +43,18 @@ object PropertyLoader {
         return userPropertiesFile
     }
 
+    internal fun setPropertiesFileForTest(file: File, legacyFile: File? = null) {
+        userPropertiesFile = file
+        legacyPropertiesFile = legacyFile
+    }
+
     fun getUserProperties(): Properties {
         return userProperties
     }
 
     private fun loadUserProperties() {
+        migrateLegacyPropertiesFileIfNeeded()
+
         logger.info("Loading user properties from file: " + userPropertiesFile.absolutePath)
 
         if (createNewPropertiesFile()) {
@@ -55,6 +66,25 @@ object PropertyLoader {
         FileInputStream(userPropertiesFile).use { fileInputStream -> userProperties.load(fileInputStream) }
 
         PropertyLoader.userProperties = userProperties
+    }
+
+    private fun migrateLegacyPropertiesFileIfNeeded() {
+        if (!writeToFile || userPropertiesFile.exists()) {
+            return
+        }
+
+        val legacyFile = legacyPropertiesFile ?: return
+        if (!legacyFile.isFile || legacyFile.absolutePath == userPropertiesFile.absolutePath) {
+            return
+        }
+
+        logger.info("Migrating legacy properties file from ${legacyFile.absolutePath} to ${userPropertiesFile.absolutePath}")
+        try {
+            userPropertiesFile.parentFile?.mkdirs()
+            legacyFile.copyTo(userPropertiesFile, overwrite = false)
+        } catch (e: Exception) {
+            logger.warn("Failed to migrate legacy properties file: ${e.localizedMessage}")
+        }
     }
 
     fun save() {
@@ -257,6 +287,7 @@ object PropertyLoader {
         }
 
         logger.info("Creating file: " + userPropertiesFile.absolutePath)
+        userPropertiesFile.parentFile?.mkdirs()
         userPropertiesFile.createNewFile()
         return true
     }

@@ -4,9 +4,13 @@ import nl.sajansen.obsscenetimer.mocks.ConfigMock
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Point
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.*
 
 class PropertyLoaderTest {
+    private val originalPropertiesFile = PropertyLoader.getPropertiesFile()
+    private val originalWriteToFile = PropertyLoader.writeToFile
 
     @BeforeTest
     fun before() {
@@ -16,6 +20,12 @@ class PropertyLoaderTest {
         ConfigMock.nullableColorProperty1 = null
         ConfigMock.pointProperty1 = Point(5, 6)
         ConfigMock.dimensionProperty1 = Dimension(10, 11)
+    }
+
+    @AfterTest
+    fun after() {
+        PropertyLoader.setPropertiesFileForTest(originalPropertiesFile)
+        PropertyLoader.writeToFile = originalWriteToFile
     }
 
     @Test
@@ -175,5 +185,45 @@ class PropertyLoaderTest {
         assertEquals("stringValue1", PropertyLoader.getUserProperties().getProperty("stringProperty1"))
         assertEquals("stringValue2", PropertyLoader.getUserProperties().getProperty("stringProperty2"))
         assertEquals("100", PropertyLoader.getUserProperties().getProperty("longProperty1"))
+    }
+
+    @Test
+    fun testSaveCreatesMissingParentDirectories() {
+        val tempDir = Files.createTempDirectory("obs-scene-timer-prop-test-").toFile()
+        try {
+            val targetFile = tempDir.resolve("nested/app-data/obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile)
+            PropertyLoader.writeToFile = true
+            PropertyLoader.saveConfig(ConfigMock::class.java)
+
+            PropertyLoader.save()
+
+            assertTrue(targetFile.exists())
+            assertTrue(targetFile.readText().contains("stringProperty1=stringValue1"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testLoadMigratesLegacyPropertiesFileWithoutDeletingIt() {
+        val tempDir = Files.createTempDirectory("obs-scene-timer-migrate-test-").toFile()
+        try {
+            val legacyFile = tempDir.resolve("legacy/obs-scene-timer.properties").apply {
+                parentFile.mkdirs()
+                writeText("stringProperty1=migratedValue\n")
+            }
+            val targetFile = tempDir.resolve("appdata/OBS Scene Timer/obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile, legacyFile)
+            PropertyLoader.writeToFile = true
+
+            PropertyLoader.load()
+
+            assertTrue(targetFile.exists())
+            assertTrue(legacyFile.exists())
+            assertEquals("migratedValue", PropertyLoader.getUserProperties().getProperty("stringProperty1"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

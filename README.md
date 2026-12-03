@@ -170,7 +170,7 @@ When an error or something else interesting occurs, a notification of this event
 
 #### Scene Timestamp logging
 
-A built in logging mechanism can be enabled (see Properties chapter) to log the timestamp and scene name every time the active scene changes. The output is a `;` separated `.csv` file whose name starts with `sceneLogger_`. When the application starts, it will create a new file in the same directory with a timestamp, e.g.: `sceneLogger_2020-04-19_11-27-41.csv`.
+A built in logging mechanism can be enabled (see Properties chapter) to log the timestamp and scene name every time the active scene changes. The output is a `;` separated `.csv` file whose name starts with `sceneLogger_`. When the application starts, it will create a new file in the application data directory with a timestamp, e.g.: `sceneLogger_2020-04-19_11-27-41.csv`.
 
 #### Auto reconnect
 
@@ -203,7 +203,7 @@ Automatic error reporting is enabled by default. This function sends anonymous e
 
 ### Properties
 
-In the application directory (hover over the bottom-left status bar to see the full path), the _obs-scene-timer.properties_ file is stored. Every time the application runs, it loads its configuration from this file. You can edit this file in any text editor, or configure supported settings in the GUI via `Application -> Settings` (which also saves to _obs-scene-timer.properties_). Deleting this file resets all properties to their defaults.
+In the application data directory (hover over the bottom-left status bar to see the full path; e.g. `~/Library/Application Support/OBS Scene Timer` on macOS, `%APPDATA%\OBS Scene Timer` on Windows, or `~/.config/obs-scene-timer` on Linux), the _obs-scene-timer.properties_ file is stored. Every time the application runs, it loads its configuration from this file. You can edit this file in any text editor, or configure supported settings in the GUI via `Application -> Settings` (which also saves to _obs-scene-timer.properties_). Deleting this file resets all properties to their defaults.
 
 Don't run the application while editing the _obs-scene-timer.properties_ file, as your changes won't be loaded until the next launch and the running application will overwrite the file when saving. If you need to edit settings while the application is running, use `Application -> Settings`. Note that some settings require an application restart.
 
@@ -252,7 +252,7 @@ _Timer settings & styling_
 
 _Logging settings_
 
-* `enableSceneTimestampLogger` (boolean) (default: `false`): Enables logging every scene change to a `.csv` file in the application folder. Useful for diagnostics afterwards.
+* `enableSceneTimestampLogger` (boolean) (default: `false`): Enables logging every scene change to a `.csv` file in the application data directory. Useful for diagnostics afterwards.
 * `enableAutomaticErrorReporting` (boolean) (default: `true`): Sends anonymous error reports to the developer via Rollbar when errors occur.
 
 _Remote sync settings_

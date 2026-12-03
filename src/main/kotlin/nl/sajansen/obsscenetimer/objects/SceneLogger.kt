@@ -1,8 +1,8 @@
 package nl.sajansen.obsscenetimer.objects
 
-import getCurrentJarDirectory
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.utils.getAppDataDirectory
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.FileWriter
@@ -20,7 +20,7 @@ object SceneLogger {
             file = null
         } else {
             val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(Date())
-            file = File(getCurrentJarDirectory(this).absolutePath + File.separatorChar + "sceneLogger_${timestamp}.csv")
+            file = File(getAppDataDirectory(), "sceneLogger_${timestamp}.csv")
 
             checkAndCreateFile()
         }
@@ -65,6 +65,7 @@ object SceneLogger {
 
         logger.info("Creating sceneLogger file: ${file.absolutePath}")
         try {
+            file.parentFile?.mkdirs()
             file.createNewFile()
         } catch (e: Exception) {
             logger.error("Failed to create sceneLogger file. ${e.localizedMessage}")
