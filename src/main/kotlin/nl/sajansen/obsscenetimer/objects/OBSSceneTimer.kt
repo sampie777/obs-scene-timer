@@ -13,8 +13,6 @@ class SceneTimerTask : TimerTask() {
     override fun run() {
         OBSSceneTimer.increase()
         AppState.refreshTimer()
-
-        Config.save()
     }
 }
 

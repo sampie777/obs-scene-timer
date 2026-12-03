@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ScenesUiState
+import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.config.PropertyLoader
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.objects.TSource
@@ -21,6 +23,7 @@ import nl.sajansen.obsscenetimer.obs.OBSClientStatus
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.resetConfig
 import nl.sajansen.obsscenetimer.themes.AppTheme
+import java.nio.file.Files
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
@@ -49,6 +52,36 @@ class SceneTablePanelTest {
         SceneDurationHelper.applyInputText(scene, "-1")
         assertNull(scene.timeLimit)
         assertEquals(0L, OBSSceneTimer.getMaxTimerValue())
+    }
+
+    @Test
+    fun testSceneDurationHelperSavesConfigOnEdit() {
+        val originalFile = PropertyLoader.getPropertiesFile()
+        val originalWriteToFile = PropertyLoader.writeToFile
+        val tempDir = Files.createTempDirectory("obs-scene-timer-scene-edit-test-").toFile()
+        try {
+            val targetFile = tempDir.resolve("obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile)
+            PropertyLoader.writeToFile = true
+
+            val scene = TScene("EditedScene").apply {
+                sources.add(TSource(file = TVideoFile(duration = 12), settingsLoaded = true))
+                sourcesAreLoaded = true
+            }
+            OBSState.scenes.add(scene)
+            OBSState.currentScene = scene
+            Config.save()
+
+            assertTrue(SceneDurationHelper.applyInputText(scene, "0:42"))
+            assertTrue(targetFile.readText().contains("\"timeLimit\":42"))
+
+            SceneDurationHelper.resetToAutoCalculated(scene)
+            assertTrue(targetFile.readText().contains("\"timeLimit\":null"))
+        } finally {
+            PropertyLoader.setPropertiesFileForTest(originalFile)
+            PropertyLoader.writeToFile = originalWriteToFile
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test

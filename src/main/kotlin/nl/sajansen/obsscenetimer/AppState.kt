@@ -281,6 +281,7 @@ object AppState {
 
     fun setFullscreen(value: Boolean) {
         Config.mainWindowsIsFullscreen = value
+        Config.save()
         _windowState.update { it.copy(isFullscreen = value) }
     }
 

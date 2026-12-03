@@ -108,6 +108,7 @@ object RemoteSyncController {
             Config.remoteSyncClientEnabled = false
             TimerClient.disconnect()
         }
+        Config.save()
 
         TimerServer.startServer()
         AppState.refreshRemoteSync()
@@ -120,6 +121,7 @@ object RemoteSyncController {
     fun stopServer() {
         logger.info("Disabling remote sync server")
         Config.remoteSyncServerEnabled = false
+        Config.save()
         TimerServer.stopServer()
         AppState.refreshRemoteSync()
     }
@@ -131,6 +133,7 @@ object RemoteSyncController {
             Config.remoteSyncServerEnabled = false
             TimerServer.stopServer()
         }
+        Config.save()
 
         OBSSceneTimer.stop()
 
@@ -161,6 +164,7 @@ object RemoteSyncController {
     fun stopClient() {
         logger.info("Disabling remote sync client")
         Config.remoteSyncClientEnabled = false
+        Config.save()
         TimerClient.disconnect()
         AppState.refreshRemoteSync()
         Notifications.add("Please restart the application to (re)connect to OBS", "Remote Sync")

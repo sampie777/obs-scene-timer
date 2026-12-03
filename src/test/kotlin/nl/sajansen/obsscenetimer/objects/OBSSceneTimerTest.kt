@@ -1,8 +1,10 @@
 package nl.sajansen.obsscenetimer.objects
 
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.config.PropertyLoader
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.resetConfig
+import java.nio.file.Files
 import kotlin.test.*
 
 class OBSSceneTimerTest {
@@ -99,5 +101,32 @@ class OBSSceneTimerTest {
 
         OBSSceneTimer.increase()   // 3
         assertEquals(TimerState.EXCEEDED, OBSSceneTimer.getTimerState())
+    }
+
+    @Test
+    fun testSceneTimerTaskDoesNotSaveConfig() {
+        val originalFile = PropertyLoader.getPropertiesFile()
+        val originalWriteToFile = PropertyLoader.writeToFile
+        val tempDir = Files.createTempDirectory("obs-scene-timer-tick-test-").toFile()
+        try {
+            val targetFile = tempDir.resolve("obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile)
+            PropertyLoader.writeToFile = true
+            Config.obsHost = "initial-host"
+            Config.save()
+
+            Config.obsHost = "unsaved-host"
+            val valueBefore = OBSSceneTimer.getValue()
+
+            SceneTimerTask().run()
+
+            assertEquals(valueBefore + 1, OBSSceneTimer.getValue())
+            assertEquals("initial-host", PropertyLoader.getUserProperties().getProperty("obsHost"))
+            assertFalse(targetFile.readText().contains("unsaved-host"))
+        } finally {
+            PropertyLoader.setPropertiesFileForTest(originalFile)
+            PropertyLoader.writeToFile = originalWriteToFile
+            tempDir.deleteRecursively()
+        }
     }
 }

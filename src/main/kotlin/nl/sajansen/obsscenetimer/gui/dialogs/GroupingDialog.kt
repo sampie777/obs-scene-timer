@@ -47,6 +47,7 @@ fun GroupingDialog(
                 groupingLogger.info("Clear all grouping")
                 OBSState.scenes.forEach { it.removeFromAllGroups() }
                 AppState.refreshGroups()
+                Config.save()
             },
             onDone = {
                 groupingLogger.info("Closing grouping configuration window")
@@ -153,6 +154,7 @@ fun GroupingDialogContent(
                                                 }
                                                 revision++
                                                 AppState.refreshGroups()
+                                                Config.save()
                                             },
                                         )
                                     }

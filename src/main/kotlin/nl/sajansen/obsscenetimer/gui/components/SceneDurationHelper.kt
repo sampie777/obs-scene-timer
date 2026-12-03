@@ -2,6 +2,7 @@ package nl.sajansen.obsscenetimer.gui.components
 
 import getTimeAsClock
 import nl.sajansen.obsscenetimer.AppState
+import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import org.slf4j.LoggerFactory
@@ -82,10 +83,12 @@ object SceneDurationHelper {
         }
 
         AppState.onSceneTimeLimitUpdated(scene)
+        Config.save()
     }
 
     fun resetToAutoCalculated(scene: TScene) {
         scene.resetTimeLimit()
         AppState.onSceneTimeLimitUpdated(scene)
+        Config.save()
     }
 }
