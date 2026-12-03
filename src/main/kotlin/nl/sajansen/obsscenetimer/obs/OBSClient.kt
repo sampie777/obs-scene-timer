@@ -33,91 +33,151 @@ import java.util.function.Consumer
 
 object OBSClient {
     private var logger = LoggerFactory.getLogger(OBSClient::class.java.name)
+    private val stateLock = Any()
 
+    @Volatile
     private var controller: OBSRemoteController? = null
     fun getController() = controller
+    @Volatile
     private var reconnecting: Boolean = false
+    @Volatile
+    private var hasActiveConnection: Boolean = false
+    @Volatile
     private var isRunning: Boolean = false
     fun isRunning() = isRunning
+    @Volatile
     private var isForceStopped: Boolean = false
     internal fun isForceStopped() = isForceStopped
+    @Volatile
     private var connectionGeneration: Long = 0L
+    internal fun currentConnectionGeneration() = connectionGeneration
     private var connectionRetryTimer: Timer? = null
     internal var sceneSwitcher: ((String) -> Unit)? = null
     internal var controllerFactory: ((host: String, port: Int, password: String?) -> OBSRemoteController?)? = null
 
     fun start() {
-        if (Config.remoteSyncClientEnabled || isForceStopped) {
-            isRunning = false
-            return
-        }
-        val generation = ++connectionGeneration
-        isRunning = true
+        val generation: Long
+        val obsHost: String
+        val obsPort: Int
+        val obsPassword: String?
+        val oldController: OBSRemoteController?
+        val wasConnected: Boolean
 
-        logger.info("Connecting to OBS on: ws://${Config.obsHost}:${Config.obsPort}")
-        OBSState.connectionStatus =
-            if (!reconnecting) OBSConnectionStatus.CONNECTING else OBSConnectionStatus.RECONNECTING
+        synchronized(stateLock) {
+            if (Config.remoteSyncClientEnabled || isForceStopped) {
+                isRunning = false
+                return
+            }
+
+            connectionRetryTimer?.cancel()
+            connectionRetryTimer?.purge()
+            connectionRetryTimer = null
+
+            generation = ++connectionGeneration
+            isRunning = true
+            wasConnected = hasActiveConnection
+            hasActiveConnection = false
+
+            obsHost = Config.obsHost
+            obsPort = Config.obsPort
+            obsPassword = Config.obsPassword.ifEmpty { null }
+
+            oldController = controller
+            controller = null
+
+            OBSState.connectionStatus =
+                if (!reconnecting) OBSConnectionStatus.CONNECTING else OBSConnectionStatus.RECONNECTING
+        }
+
+        logger.info("Connecting to OBS on: ws://$obsHost:$obsPort")
         AppState.refreshOBSStatus()
 
-        val obsPassword: String? = Config.obsPassword.ifEmpty { null }
-
-        controller?.let { oldController ->
-            controller = null
-            Thread {
-                try {
-                    oldController.disconnect()
-                    oldController.stop()
-                } catch (e: Exception) {
-                    logger.warn("Failed to stop previous controller: ${e.localizedMessage}")
-                }
-            }.also {
-                it.isDaemon = true
-                it.start()
-            }
-        }
+        cleanupControllerAsync(oldController, disconnect = wasConnected, daemon = true)
 
         try {
             val customFactory = controllerFactory
-            controller = if (customFactory != null) {
-                customFactory.invoke(Config.obsHost, Config.obsPort, obsPassword)
-            } else {
-                OBSRemoteController.builder()
-                    .host(Config.obsHost)
-                    .port(Config.obsPort)
-                    .connectionTimeout(3)
-                    .communicator(createCommunicator(obsPassword, generation))
-                    .lifecycle()
-                    .onControllerError { onControllerError(it, generation) }
-                    .and()
-                    .autoConnect(true)
-                    .build()
+            if (customFactory != null) {
+                val created = customFactory.invoke(obsHost, obsPort, obsPassword)
+                synchronized(stateLock) {
+                    if (isForceStopped || generation != connectionGeneration) {
+                        cleanupControllerAsync(created, disconnect = false, daemon = true)
+                        return
+                    }
+                    controller = created
+                }
+                return
+            }
+
+            val newController = OBSRemoteController.builder()
+                .host(obsHost)
+                .port(obsPort)
+                .connectionTimeout(3)
+                .communicator(createCommunicator(obsPassword, generation))
+                .lifecycle()
+                .onControllerError { onControllerError(it, generation) }
+                .and()
+                .autoConnect(false)
+                .build()
+
+            synchronized(stateLock) {
+                if (isForceStopped || generation != connectionGeneration) {
+                    cleanupControllerAsync(newController, disconnect = false, daemon = true)
+                    return
+                }
+                controller = newController
+            }
+
+            Thread({
+                if (isForceStopped || generation != connectionGeneration) {
+                    cleanupControllerAsync(newController, disconnect = false, daemon = true)
+                    return@Thread
+                }
+                try {
+                    newController.connect()
+                } catch (t: Throwable) {
+                    onControllerError(ReasonThrowable("Failed to connect to OBS: ${t.localizedMessage}", t), generation)
+                }
+            }, "obs-client-connect-$generation").also {
+                it.isDaemon = true
+                it.start()
             }
         } catch (e: IllegalArgumentException) {
             if (!arrayOf("Host or Port are invalid", "Password is required").contains(e.message)) {
                 Rollbar.error(
                     e,
-                    mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort),
+                    mapOf("obsHost" to obsHost, "obsPort" to obsPort),
                     "Failed to create controller"
                 )
             }
             logger.error("Failed to create controller. ${e.localizedMessage}")
-            processFailedConnection("Could not connect to OBS: ${e.localizedMessage}", reconnect = false)
+            processFailedConnection(
+                "Could not connect to OBS: ${e.localizedMessage}",
+                reconnect = false,
+                generation = generation,
+            )
         } catch (e: Exception) {
             logger.error("Failed to create controller. ${e.localizedMessage}")
             Rollbar.error(
                 e,
-                mapOf("obsHost" to Config.obsHost, "obsPort" to Config.obsPort),
+                mapOf("obsHost" to obsHost, "obsPort" to obsPort),
                 "Failed to create controller"
             )
-            processFailedConnection("Could not connect to OBS: ${e.localizedMessage}", reconnect = false)
+            processFailedConnection(
+                "Could not connect to OBS: ${e.localizedMessage}",
+                reconnect = true,
+                generation = generation,
+            )
         }
     }
 
     fun restart() {
         logger.info("Restarting OBS client")
-        isForceStopped = false
-        reconnecting = false
-        if (isRunning || controller != null || connectionRetryTimer != null) {
+        val shouldStop = synchronized(stateLock) {
+            isForceStopped = false
+            reconnecting = false
+            isRunning || controller != null || connectionRetryTimer != null
+        }
+        if (shouldStop) {
             stop(force = false)
         }
         start()
@@ -173,51 +233,80 @@ object OBSClient {
 
     fun stop(force: Boolean = false) {
         logger.info("Disconnecting with OBS (force stop=$force)")
-        connectionGeneration++
-        isForceStopped = force
+        val oldController: OBSRemoteController?
+        val wasConnected: Boolean
+        synchronized(stateLock) {
+            connectionGeneration++
+            isForceStopped = force
+            reconnecting = false
+            wasConnected = hasActiveConnection
+            hasActiveConnection = false
+            OBSState.connectionStatus = OBSConnectionStatus.CLOSING
+
+            connectionRetryTimer?.cancel()
+            connectionRetryTimer?.purge()
+            connectionRetryTimer = null
+
+            oldController = controller
+            controller = null
+            isRunning = false
+        }
+
         ObsMediaSync.stop()
-        OBSState.connectionStatus = OBSConnectionStatus.CLOSING
         AppState.refreshOBSStatus()
+        cleanupControllerAsync(oldController, disconnect = wasConnected, daemon = false)
+    }
 
-        connectionRetryTimer?.cancel()
-        connectionRetryTimer?.purge()
-        connectionRetryTimer = null
-
-        val oldController = controller
-        controller = null
-        if (oldController != null) {
-            Thread {
-                try {
+    private fun cleanupControllerAsync(
+        oldController: OBSRemoteController?,
+        disconnect: Boolean,
+        daemon: Boolean,
+    ) {
+        if (oldController == null) return
+        Thread({
+            try {
+                if (disconnect) {
                     oldController.disconnect()
-                    oldController.stop()
-                } catch (e: Exception) {
-                    logger.warn("Failed to stop OBS controller: ${e.localizedMessage}")
                 }
-            }.also {
-                it.isDaemon = false
-                it.start()
+                oldController.stop()
+            } catch (e: Exception) {
+                logger.warn("Failed to stop OBS controller: ${e.localizedMessage}")
+            }
+        }, "obs-client-cleanup").also {
+            it.isDaemon = daemon
+            it.start()
+        }
+    }
+
+    private fun processFailedConnection(
+        message: String,
+        reconnect: Boolean = true,
+        generation: Long? = null,
+    ) {
+        val shouldNotify: Boolean
+        synchronized(stateLock) {
+            if (generation != null && (isForceStopped || generation != connectionGeneration)) {
+                return
+            }
+            val shouldReconnectImmediately = hasActiveConnection
+            hasActiveConnection = false
+            OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
+            OBSState.clientActivityStatus = null
+            shouldNotify = !reconnecting
+            if (reconnect) {
+                scheduleReconnectLocked(immediate = shouldReconnectImmediately)
             }
         }
 
-        isRunning = false
-    }
-
-    private fun processFailedConnection(message: String, reconnect: Boolean = true) {
         ObsMediaSync.stop()
-        OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
-        OBSState.clientActivityStatus = null
         AppState.refreshOBSStatus()
 
-        if (!reconnecting) {
+        if (shouldNotify) {
             Notifications.add(message, "OBS")
-        }
-
-        if (reconnect) {
-            startReconnectingTimeout()
         }
     }
 
-    private fun startReconnectingTimeout() {
+    private fun scheduleReconnectLocked(immediate: Boolean = false) {
         if (Config.remoteSyncClientEnabled || isForceStopped) {
             reconnecting = false
             return
@@ -227,16 +316,22 @@ object OBSClient {
             return
         }
 
+        val delay = if (immediate) 0L else Config.obsReconnectionTimeout.coerceAtLeast(0L)
         val timer = Timer(true)
         connectionRetryTimer = timer
         timer.schedule(object : TimerTask() {
             override fun run() {
-                timer.cancel()
-                reconnecting = true
-                connectionRetryTimer = null
+                synchronized(stateLock) {
+                    if (connectionRetryTimer !== timer || Config.remoteSyncClientEnabled || isForceStopped) {
+                        return
+                    }
+                    timer.cancel()
+                    reconnecting = true
+                    connectionRetryTimer = null
+                }
                 start()
             }
-        }, Config.obsReconnectionTimeout)
+        }, delay)
     }
 
     private fun onCurrentProgramSceneChanged(event: CurrentProgramSceneChangedEvent) {
@@ -309,68 +404,93 @@ object OBSClient {
         ObsMediaSync.onInputRemoved(event.inputName)
     }
 
-    private fun onControllerError(throwable: ReasonThrowable, generation: Long) {
-        if (isForceStopped || generation != connectionGeneration) return
-
+    internal fun onControllerError(throwable: ReasonThrowable, generation: Long) {
         logger.error("OBS Controller gave an error: ${throwable.reason}")
         throwable.throwable.printStackTrace()
 
-        processFailedConnection("OBS connection gave an unexpected error: ${throwable.reason}", reconnect = true)
+        processFailedConnection(
+            "OBS connection gave an unexpected error: ${throwable.reason}",
+            reconnect = true,
+            generation = generation,
+        )
     }
 
-    private fun onCommunicatorError(throwable: ReasonThrowable, generation: Long) {
-        if (isForceStopped || generation != connectionGeneration) return
-
+    internal fun onCommunicatorError(throwable: ReasonThrowable, generation: Long) {
         logger.error("OBS Communicator gave an error: ${throwable.reason}")
         throwable.throwable.printStackTrace()
 
-        processFailedConnection("OBS connection gave an unexpected error: ${throwable.reason}", reconnect = true)
+        processFailedConnection(
+            "OBS connection gave an unexpected error: ${throwable.reason}",
+            reconnect = true,
+            generation = generation,
+        )
     }
 
-    private fun onConnectionFailed(code: WebSocketCloseCode, generation: Long) {
-        if (isForceStopped || generation != connectionGeneration) {
-            logger.info("Failed to connect to OBS: $code (WebSocketCloseCode)")
-            return
+    internal fun onConnectionFailed(code: WebSocketCloseCode, generation: Long) {
+        val shouldNotify: Boolean
+        synchronized(stateLock) {
+            if (isForceStopped || generation != connectionGeneration) {
+                logger.info("Failed to connect to OBS: $code (WebSocketCloseCode)")
+                return
+            }
+            val shouldReconnectImmediately = hasActiveConnection
+            hasActiveConnection = false
+            OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
+            OBSState.clientActivityStatus = null
+            shouldNotify = !reconnecting
+            scheduleReconnectLocked(immediate = shouldReconnectImmediately)
         }
         logger.error("Failed to connect to OBS: $code (WebSocketCloseCode)")
 
         ObsMediaSync.stop()
-        OBSState.connectionStatus = OBSConnectionStatus.CONNECTION_FAILED
-        OBSState.clientActivityStatus = null
-        Notifications.add(
-            "Failed to connect to OBS: $code (WebSocketCloseCode)",
-            "OBS"
-        )
+        if (shouldNotify) {
+            Notifications.add("Failed to connect to OBS: $code (WebSocketCloseCode)", "OBS")
+        }
 
         AppState.refreshOBSStatus()
     }
 
-    private fun onDisconnected(generation: Long) {
+    internal fun onDisconnected(generation: Long) {
         logger.info("Disconnected from OBS")
 
-        if (isForceStopped || generation != connectionGeneration) return
+        val shouldNotify: Boolean
+        synchronized(stateLock) {
+            if (isForceStopped || generation != connectionGeneration) return
+            val shouldReconnectImmediately = hasActiveConnection
+            hasActiveConnection = false
+            OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
+            OBSState.clientActivityStatus = null
+            shouldNotify = !reconnecting
+            scheduleReconnectLocked(immediate = shouldReconnectImmediately)
+        }
 
         ObsMediaSync.stop()
-        OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
-        OBSState.clientActivityStatus = null
         AppState.refreshOBSStatus()
 
-        Notifications.add("Disconnected from OBS", "OBS")
-
-        startReconnectingTimeout()
+        if (shouldNotify) {
+            Notifications.add("Disconnected from OBS", "OBS")
+        }
     }
 
-    private fun onConnected(generation: Long) {
-        if (isForceStopped || generation != connectionGeneration) return
+    internal fun onConnected(generation: Long) {
+        val wasReconnecting: Boolean
+        synchronized(stateLock) {
+            if (isForceStopped || generation != connectionGeneration) return
+            hasActiveConnection = true
+            wasReconnecting = reconnecting
+            reconnecting = false
+            connectionRetryTimer?.cancel()
+            connectionRetryTimer?.purge()
+            connectionRetryTimer = null
+            OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
+        }
 
         logger.info("Connected to OBS")
-        OBSState.connectionStatus = OBSConnectionStatus.CONNECTED
         AppState.refreshOBSStatus()
 
-        if (reconnecting) {
+        if (wasReconnecting) {
             Notifications.add("Connection re-established", "OBS", markAsRead = true)
         }
-        reconnecting = false
 
         ObsSceneProcessor.loadScenes()
 

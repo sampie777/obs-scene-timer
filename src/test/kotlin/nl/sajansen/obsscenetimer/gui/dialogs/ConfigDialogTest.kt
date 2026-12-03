@@ -55,7 +55,7 @@ class ConfigDialogTest {
 
         assertTrue(formState.saveAll())
 
-        assertEquals(listOf(Triple("192.168.10.20", 4456, "newpass")), restartedConnections)
+        assertEquals(listOf(Triple<String, Int, String?>("192.168.10.20", 4456, "newpass")), restartedConnections)
     }
 
     @Test

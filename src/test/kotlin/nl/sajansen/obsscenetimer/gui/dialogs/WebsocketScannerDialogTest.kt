@@ -59,7 +59,7 @@ class WebsocketScannerDialogTest {
         assertEquals("192.168.1.50", AppState.statusState.value.obsHost)
         assertEquals(4460, AppState.statusState.value.obsPort)
         assertEquals(OBSConnectionStatus.CONNECTING, AppState.statusState.value.obsConnectionStatus)
-        assertEquals(listOf(Triple("192.168.1.50", 4460, null)), restartedConnections)
+        assertEquals(listOf(Triple<String, Int, String?>("192.168.1.50", 4460, null)), restartedConnections)
     }
 
     @Test
