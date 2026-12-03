@@ -49,7 +49,7 @@ class WebsocketScannerDialogTest {
                         selectedIndex = 0,
                         isScanning = false,
                     ),
-                    onStartScan = {},
+                    onStartScan = { _, _ -> },
                     onSelectRow = { selectedIndex = it },
                     onSave = { savedCalled = true },
                     onCancel = {},
@@ -65,5 +65,35 @@ class WebsocketScannerDialogTest {
 
         onNodeWithText("Save").performClick()
         assertTrue(savedCalled)
+    }
+
+    @Test
+    fun testWebsocketScannerDialogContentPassesTargetPort() = runComposeUiTest {
+        var scannedTimeout = -1
+        var scannedPort = -1
+
+        setContent {
+            AppTheme {
+                WebsocketScannerDialogContent(
+                    state = WebsocketScannerUiState(),
+                    onStartScan = { timeout, port ->
+                        scannedTimeout = timeout
+                        scannedPort = port
+                    },
+                    onSelectRow = {},
+                    onSave = {},
+                    onCancel = {},
+                    onDismissNoSelectionError = {},
+                    initialPort = 4456,
+                )
+            }
+        }
+
+        onNodeWithTag("scanner_port_input").assertTextContains("4456")
+        onNodeWithTag("scanner_port_input").performTextReplacement("4460")
+        onNodeWithText("Scan").performClick()
+
+        assertEquals(200, scannedTimeout)
+        assertEquals(4460, scannedPort)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,7 @@ class WebsocketScannerController {
     private val _state = MutableStateFlow(WebsocketScannerUiState())
     val state: StateFlow<WebsocketScannerUiState> = _state.asStateFlow()
 
-    fun startScan(timeoutMs: Int) {
+    fun startScan(timeoutMs: Int, port: Int = Config.obsPort) {
         if (_state.value.isScanning) return
 
         _state.update {
@@ -74,9 +75,14 @@ class WebsocketScannerController {
                         _state.update { it.copy(results = it.results + scanResult) }
                     },
                     timeout = timeoutMs,
+                    port = port,
                 )
                 scanner.scan()
                 _state.update { it.copy(status = "Scan finished", isScanning = false) }
+            } catch (e: CancellationException) {
+                logger.info("Network scan cancelled")
+                _state.update { it.copy(status = "Scan stopped", isScanning = false) }
+                throw e
             } catch (t: Throwable) {
                 logger.warn("Network scan interrupted or failed: ${t.localizedMessage}")
                 _state.update { it.copy(status = "Scan stopped", isScanning = false) }
@@ -145,6 +151,7 @@ fun WebsocketScannerDialog(
             },
             onCancel = onClose,
             onDismissNoSelectionError = controller::dismissNoSelectionError,
+            initialPort = Config.obsPort,
         )
     }
 }
@@ -152,14 +159,16 @@ fun WebsocketScannerDialog(
 @Composable
 fun WebsocketScannerDialogContent(
     state: WebsocketScannerUiState,
-    onStartScan: (Int) -> Unit,
+    onStartScan: (timeoutMs: Int, port: Int) -> Unit,
     onSelectRow: (Int) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDismissNoSelectionError: () -> Unit,
+    initialPort: Int = 4455,
 ) {
     val appColors = LocalAppThemeColors.current
     var timeoutText by remember { mutableStateOf("200") }
+    var portText by remember(initialPort) { mutableStateOf(initialPort.toString()) }
 
     Column(
         modifier = Modifier
@@ -176,7 +185,7 @@ fun WebsocketScannerDialogContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Click scan to scan the local network for any open OBS websockets. " +
-                    "The scanner will scan all available IP addresses matching 192.168.*.* on port 4455.",
+                    "The scanner will scan all available local subnets (10.*.*.*, 172.16-31.*.*, 192.168.*.*) on the target port.",
             fontSize = 13.sp,
             color = appColors.mutedText,
         )
@@ -284,8 +293,22 @@ fun WebsocketScannerDialogContent(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                AppTooltip(text = "Target OBS WebSocket port to scan") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Port:", fontSize = 12.sp, color = appColors.onSurface)
+                        Spacer(Modifier.width(6.dp))
+                        OutlinedTextField(
+                            value = portText,
+                            onValueChange = { portText = it },
+                            singleLine = true,
+                            enabled = !state.isScanning,
+                            modifier = Modifier.width(80.dp).testTag("scanner_port_input"),
+                        )
+                    }
+                }
+
                 AppTooltip(text = "Adjust this value to increase the port scanning timeout if you are on a slow network") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Timeout (ms):", fontSize = 12.sp, color = appColors.onSurface)
@@ -294,26 +317,36 @@ fun WebsocketScannerDialogContent(
                             value = timeoutText,
                             onValueChange = { timeoutText = it },
                             singleLine = true,
-                            modifier = Modifier.width(80.dp),
+                            enabled = !state.isScanning,
+                            modifier = Modifier.width(80.dp).testTag("scanner_timeout_input"),
                         )
                     }
                 }
+            }
+        }
 
-                Button(
-                    onClick = {
-                        val timeout = (timeoutText.toIntOrNull() ?: 200).coerceAtLeast(1)
-                        onStartScan(timeout)
-                    },
-                    enabled = !state.isScanning,
-                ) {
-                    Text(if (state.isScanning) "Scanning..." else "Scan")
-                }
-                Button(onClick = onSave) {
-                    Text("Save")
-                }
-                OutlinedButton(onClick = onCancel) {
-                    Text("Cancel")
-                }
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            Button(
+                onClick = {
+                    val timeout = (timeoutText.toIntOrNull() ?: 200).coerceAtLeast(1)
+                    val port = (portText.toIntOrNull() ?: initialPort).coerceIn(1, 65535)
+                    onStartScan(timeout, port)
+                },
+                enabled = !state.isScanning,
+            ) {
+                Text(if (state.isScanning) "Scanning..." else "Scan")
+            }
+            Button(onClick = onSave) {
+                Text("Save")
+            }
+            OutlinedButton(onClick = onCancel) {
+                Text("Cancel")
             }
         }
     }
