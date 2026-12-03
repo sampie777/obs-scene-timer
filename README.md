@@ -4,9 +4,9 @@ _Friendly basic application to keep track of time during your live streams_
 
 _Author: Samuel-Anton Jansen_
 
-![Screenshot](img/screenshot1_v2.1.1.png)
+![Screenshot](img/screenshot1_v2.2.0.png)
 
-_Screenshot with 5 minutes and 5 seconds left on the countdown_
+_Screenshot with 3 minutes and 19 seconds left on the countdown_
 
 Use cases:
 
