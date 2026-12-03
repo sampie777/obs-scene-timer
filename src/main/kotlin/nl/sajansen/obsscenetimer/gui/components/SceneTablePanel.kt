@@ -36,6 +36,15 @@ fun SceneTablePanel(
     modifier: Modifier = Modifier,
 ) {
     val appColors = LocalAppThemeColors.current
+    var searchQuery by remember { mutableStateOf("") }
+    val trimmedQuery = searchQuery.trim()
+    val filteredScenes = remember(state.scenes, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) {
+            state.scenes
+        } else {
+            state.scenes.filter { it.name.contains(trimmedQuery, ignoreCase = true) }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -57,6 +66,14 @@ fun SceneTablePanel(
                 )
             }
             return@Column
+        }
+
+        if (state.scenes.isNotEmpty()) {
+            SceneSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+            )
+            Spacer(Modifier.height(6.dp))
         }
 
         // Header
@@ -87,31 +104,129 @@ fun SceneTablePanel(
 
         HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
 
-        if (state.scenes.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
+        when {
+            state.scenes.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No scenes available",
+                        fontSize = 15.sp,
+                        color = appColors.mutedText,
+                    )
+                }
+            }
+
+            filteredScenes.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No matching scenes",
+                        fontSize = 15.sp,
+                        color = appColors.mutedText,
+                        modifier = Modifier.testTag("scene_search_empty"),
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(
+                        items = filteredScenes,
+                        key = { it.name },
+                    ) { scene ->
+                        SceneTableRow(
+                            scene = scene,
+                            isCurrent = scene.name == state.currentSceneName,
+                            state = state,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SceneSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val appColors = LocalAppThemeColors.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(appColors.textFieldBackground)
+            .border(1.dp, appColors.border, RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppIcons.Search,
+            contentDescription = null,
+            tint = appColors.mutedText,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (query.isEmpty()) {
                 Text(
-                    text = "No scenes available",
-                    fontSize = 15.sp,
+                    text = "Filter scenes...",
+                    fontSize = 13.sp,
                     color = appColors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                items(
-                    items = state.scenes,
-                    key = { it.name },
-                ) { scene ->
-                    SceneTableRow(
-                        scene = scene,
-                        isCurrent = scene.name == state.currentSceneName,
-                        state = state,
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = appColors.onSurface,
+                    fontSize = 13.sp,
+                ),
+                cursorBrush = SolidColor(appColors.onSurface),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (keyEvent.type == KeyEventType.KeyDown &&
+                            keyEvent.key == Key.Escape &&
+                            query.isNotEmpty()
+                        ) {
+                            onQueryChange("")
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .testTag("scene_search_input"),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Spacer(Modifier.width(4.dp))
+            AppTooltip(text = "Clear filter") {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(20.dp).testTag("scene_search_clear"),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = "Clear filter",
+                        tint = appColors.mutedText,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }

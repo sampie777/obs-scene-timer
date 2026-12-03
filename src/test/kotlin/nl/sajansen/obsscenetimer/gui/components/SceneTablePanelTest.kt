@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
@@ -225,5 +226,63 @@ class SceneTablePanelTest {
         onNodeWithText("My Scene Name").assertIsDisplayed()
         val sceneNameBounds = onNodeWithText("My Scene Name").fetchSemanticsNode().boundsInRoot
         assertTrue(sceneNameBounds.width > 100f)
+    }
+
+    @Test
+    fun testSceneTableFiltersScenesAndClearsQuery() = runComposeUiTest {
+        val intro = TScene("Intro Scene", timeLimit = 10)
+        val main = TScene("Main Talk", timeLimit = 60)
+        val outro = TScene("Outro Scene", timeLimit = 15)
+
+        setContent {
+            AppTheme {
+                SceneTablePanel(
+                    state = ScenesUiState(
+                        scenes = listOf(intro, main, outro),
+                    )
+                )
+            }
+        }
+
+        onNodeWithTag("scene_search_input").assertIsDisplayed()
+        onNodeWithTag("scene_search_clear").assertDoesNotExist()
+        onNodeWithTag("scene_row_Intro Scene").assertIsDisplayed()
+        onNodeWithTag("scene_row_Main Talk").assertIsDisplayed()
+        onNodeWithTag("scene_row_Outro Scene").assertIsDisplayed()
+
+        onNodeWithTag("scene_search_input").performTextReplacement("scene")
+        onNodeWithTag("scene_row_Intro Scene").assertIsDisplayed()
+        onNodeWithTag("scene_row_Outro Scene").assertIsDisplayed()
+        onNodeWithTag("scene_row_Main Talk").assertDoesNotExist()
+        onNodeWithTag("scene_search_clear").assertIsDisplayed()
+
+        onNodeWithTag("scene_search_input").performTextReplacement("nonexistent")
+        onNodeWithTag("scene_search_empty").assertIsDisplayed()
+        onNodeWithTag("scene_row_Intro Scene").assertDoesNotExist()
+
+        onNodeWithTag("scene_search_clear").performClick()
+        onNodeWithTag("scene_search_empty").assertDoesNotExist()
+        onNodeWithTag("scene_row_Main Talk").assertIsDisplayed()
+        onNodeWithTag("scene_search_clear").assertDoesNotExist()
+
+        onNodeWithTag("scene_search_input").performTextReplacement("talk")
+        onNodeWithTag("scene_row_Main Talk").assertIsDisplayed()
+        onNodeWithTag("scene_row_Intro Scene").assertDoesNotExist()
+
+        onNodeWithTag("scene_search_input").performKeyInput { pressKey(Key.Escape) }
+        onNodeWithTag("scene_row_Intro Scene").assertIsDisplayed()
+        onNodeWithTag("scene_search_clear").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSceneTableSearchHiddenWhenEmptyOrClientMode() = runComposeUiTest {
+        setContent {
+            AppTheme {
+                SceneTablePanel(state = ScenesUiState(scenes = emptyList()))
+            }
+        }
+
+        onNodeWithTag("scene_search_input").assertDoesNotExist()
+        onNodeWithText("No scenes available").assertIsDisplayed()
     }
 }
