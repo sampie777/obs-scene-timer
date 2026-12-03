@@ -23,6 +23,7 @@ import nl.sajansen.obsscenetimer.config.PropertyLoader
 import nl.sajansen.obsscenetimer.gui.components.AppTooltip
 import nl.sajansen.obsscenetimer.gui.mainFrame.WindowTitle
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.obs.ObsSceneProcessor
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
 import nl.sajansen.obsscenetimer.themes.Theme
@@ -330,6 +331,10 @@ class ConfigFormState {
             return false
         }
 
+        val previousObsHost = Config.obsHost
+        val previousObsPort = Config.obsPort
+        val previousObsPassword = Config.obsPassword
+
         items.forEach { item ->
             when (item) {
                 is ConfigFieldItem.Header -> Unit
@@ -362,6 +367,13 @@ class ConfigFormState {
                     Config.set(item.key, value)
                 }
             }
+        }
+
+        if (Config.obsHost != previousObsHost ||
+            Config.obsPort != previousObsPort ||
+            Config.obsPassword != previousObsPassword
+        ) {
+            OBSClient.restart()
         }
         return true
     }

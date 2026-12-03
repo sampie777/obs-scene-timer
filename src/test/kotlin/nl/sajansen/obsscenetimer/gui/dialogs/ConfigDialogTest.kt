@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.resetConfig
 import nl.sajansen.obsscenetimer.themes.AppTheme
 import kotlin.test.*
@@ -13,10 +14,26 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class ConfigDialogTest {
 
+    private val restartedConnections = mutableListOf<Triple<String, Int, String?>>()
+
     @BeforeTest
     fun before() {
         resetConfig()
+        Config.obsPassword = ""
         Notifications.clear()
+        restartedConnections.clear()
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = { host, port, password ->
+            restartedConnections.add(Triple(host, port, password))
+            null
+        }
+    }
+
+    @AfterTest
+    fun after() {
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = null
+        Config.obsPassword = ""
     }
 
     @Test
@@ -30,6 +47,28 @@ class ConfigDialogTest {
     }
 
     @Test
+    fun testSaveAllRestartsObsClientWhenObsConnectionSettingsChange() {
+        val formState = ConfigFormState()
+        formState.stringValues["obsHost"] = "192.168.10.20"
+        formState.stringValues["obsPort"] = "4456"
+        formState.stringValues["obsPassword"] = "newpass"
+
+        assertTrue(formState.saveAll())
+
+        assertEquals(listOf(Triple("192.168.10.20", 4456, "newpass")), restartedConnections)
+    }
+
+    @Test
+    fun testSaveAllDoesNotRestartObsClientWhenUnrelatedSettingChanges() {
+        val formState = ConfigFormState()
+        formState.stringValues["timerCountUpFontSize"] = "90"
+
+        assertTrue(formState.saveAll())
+
+        assertTrue(restartedConnections.isEmpty())
+    }
+
+    @Test
     fun testSaveAllInvalidRejectsEmptyHost() {
         Config.obsHost = ""
         val formState = ConfigFormState()
@@ -38,6 +77,7 @@ class ConfigDialogTest {
         assertFalse(formState.saveAll())
         assertEquals("somevalue", Config.obsHost)
         assertTrue(formState.validationErrors.isNotEmpty())
+        assertTrue(restartedConnections.isEmpty())
     }
 
     @Test

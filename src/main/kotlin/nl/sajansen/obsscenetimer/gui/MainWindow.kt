@@ -114,7 +114,7 @@ object RemoteSyncController {
         AppState.refreshRemoteSync()
 
         if (!OBSClient.isRunning()) {
-            Notifications.popup("Please restart the application to (re)connect to OBS", "Remote Sync")
+            OBSClient.restart()
         }
     }
 
@@ -136,10 +136,12 @@ object RemoteSyncController {
         Config.save()
 
         OBSSceneTimer.stop()
+        OBSClient.stop(true)
 
         val connectBlock = {
-            OBSClient.stop()
-            TimerClient.connect("ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}")
+            if (Config.remoteSyncClientEnabled) {
+                TimerClient.connect("ws://${Config.remoteSyncServerHost}:${Config.remoteSyncServerPort}")
+            }
         }
 
         try {
@@ -167,7 +169,7 @@ object RemoteSyncController {
         Config.save()
         TimerClient.disconnect()
         AppState.refreshRemoteSync()
-        Notifications.add("Please restart the application to (re)connect to OBS", "Remote Sync")
+        OBSClient.restart()
     }
 
     fun openWebOverlay() {

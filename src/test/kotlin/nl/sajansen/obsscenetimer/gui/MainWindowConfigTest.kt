@@ -10,6 +10,9 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.config.ConfigDimension
 import nl.sajansen.obsscenetimer.config.ConfigPoint
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
+import nl.sajansen.obsscenetimer.obs.OBSClient
+import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
+import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.resetConfig
 import kotlin.test.*
 
@@ -19,6 +22,9 @@ class MainWindowConfigTest {
     fun before() {
         resetConfig()
         Notifications.clear()
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = { _, _, _ -> null }
+        OBSState.connectionStatus = OBSConnectionStatus.UNKNOWN
         Config.mainWindowLocation = ConfigPoint(0, 0)
         Config.mainWindowSize = ConfigDimension(900, 600)
         Config.mainWindowsIsMaximized = false
@@ -26,6 +32,12 @@ class MainWindowConfigTest {
         Config.mainPanelDividerLocation = 370
         Config.windowRestoreLastPosition = true
         AppState.refreshAll()
+    }
+
+    @AfterTest
+    fun after() {
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = null
     }
 
     @Test
@@ -94,12 +106,17 @@ class MainWindowConfigTest {
     @Test
     fun testRemoteSyncControllerStopClientAndStopServer() {
         Config.remoteSyncClientEnabled = true
+        OBSClient.stop(true)
+        assertTrue(OBSClient.isForceStopped())
+
         RemoteSyncController.stopClient()
 
         assertFalse(Config.remoteSyncClientEnabled)
         assertFalse(AppState.statusState.value.remoteSyncClientEnabled)
-        assertEquals(1, Notifications.unreadNotifications)
-        assertEquals("Please restart the application to (re)connect to OBS", Notifications.list[0].message)
+        assertFalse(OBSClient.isForceStopped())
+        assertTrue(OBSClient.isRunning())
+        assertEquals(OBSConnectionStatus.CONNECTING, AppState.statusState.value.obsConnectionStatus)
+        assertEquals(0, Notifications.unreadNotifications)
 
         Notifications.clear()
         Config.remoteSyncServerEnabled = true

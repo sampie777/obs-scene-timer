@@ -23,10 +23,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.gui.components.AppTooltip
 import nl.sajansen.obsscenetimer.objects.websocketScanner.ScanResult
 import nl.sajansen.obsscenetimer.objects.websocketScanner.WebsocketScanner
+import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
 import org.slf4j.LoggerFactory
 
@@ -44,12 +46,14 @@ data class WebsocketScannerUiState(
     }
 }
 
-class WebsocketScannerController {
+class WebsocketScannerController(
+    initialState: WebsocketScannerUiState = WebsocketScannerUiState(),
+) {
     private val logger = LoggerFactory.getLogger(WebsocketScannerController::class.java.name)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var scanJob: Job? = null
 
-    private val _state = MutableStateFlow(WebsocketScannerUiState())
+    private val _state = MutableStateFlow(initialState)
     val state: StateFlow<WebsocketScannerUiState> = _state.asStateFlow()
 
     fun startScan(timeoutMs: Int, port: Int = Config.obsPort) {
@@ -115,6 +119,8 @@ class WebsocketScannerController {
             Config.obsPort = obsPort.toIntOrNull() ?: 4455
         }
         Config.save()
+        AppState.refreshOBSStatus()
+        OBSClient.restart()
         return true
     }
 

@@ -1,7 +1,11 @@
 package nl.sajansen.obsscenetimer.gui.dialogs
 
 import androidx.compose.ui.test.*
+import nl.sajansen.obsscenetimer.AppState
+import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.websocketScanner.ScanResult
+import nl.sajansen.obsscenetimer.obs.OBSClient
+import nl.sajansen.obsscenetimer.obs.OBSConnectionStatus
 import nl.sajansen.obsscenetimer.resetConfig
 import nl.sajansen.obsscenetimer.themes.AppTheme
 import kotlin.test.*
@@ -9,9 +13,25 @@ import kotlin.test.*
 @OptIn(ExperimentalTestApi::class)
 class WebsocketScannerDialogTest {
 
+    private val restartedConnections = mutableListOf<Triple<String, Int, String?>>()
+
     @BeforeTest
     fun before() {
         resetConfig()
+        Config.obsPassword = ""
+        restartedConnections.clear()
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = { host, port, password ->
+            restartedConnections.add(Triple(host, port, password))
+            null
+        }
+    }
+
+    @AfterTest
+    fun after() {
+        OBSClient.stop(true)
+        OBSClient.controllerFactory = null
+        Config.obsPassword = ""
     }
 
     @Test
@@ -20,6 +40,26 @@ class WebsocketScannerDialogTest {
         assertFalse(controller.saveSelection())
         assertTrue(controller.state.value.noSelectionError)
         assertNull(controller.state.value.selectedAddress())
+        assertTrue(restartedConnections.isEmpty())
+    }
+
+    @Test
+    fun testSaveSelectionUpdatesConfigAndRestartsObsClient() {
+        val controller = WebsocketScannerController(
+            WebsocketScannerUiState(
+                results = listOf(ScanResult("192.168.1.50", 4460, true)),
+                selectedIndex = 0,
+            )
+        )
+
+        assertTrue(controller.saveSelection())
+
+        assertEquals("192.168.1.50", Config.obsHost)
+        assertEquals(4460, Config.obsPort)
+        assertEquals("192.168.1.50", AppState.statusState.value.obsHost)
+        assertEquals(4460, AppState.statusState.value.obsPort)
+        assertEquals(OBSConnectionStatus.CONNECTING, AppState.statusState.value.obsConnectionStatus)
+        assertEquals(listOf(Triple("192.168.1.50", 4460, null)), restartedConnections)
     }
 
     @Test
