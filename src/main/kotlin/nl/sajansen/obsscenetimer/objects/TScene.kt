@@ -125,4 +125,8 @@ class Json {
         var timeLimit: Int?,
         val groups: Set<Int>
     )
+
+    data class GroupNames(
+        val names: HashMap<Int, String> = HashMap()
+    )
 }

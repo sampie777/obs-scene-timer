@@ -2,6 +2,7 @@ package nl.sajansen.obsscenetimer.config
 
 import nl.sajansen.obsscenetimer.gui.mainFrame.WindowTitle
 import nl.sajansen.obsscenetimer.objects.Json
+import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.utils.Rollbar
@@ -38,6 +39,7 @@ object Config {
     var timerFlashDurationInMilliSeconds: Int = 100
 
     var maxGroups: Int = 32
+    var groupCount: Int = -1
     var sceneProperties: Json.TScenes = Json.TScenes(ArrayList())
     var groupNames: Json.GroupNames = Json.GroupNames(HashMap())
 
@@ -161,5 +163,39 @@ object Config {
             return
         }
         groupNames.names[groupNumber] = trimmed
+    }
+
+    fun deleteGroup(groupNumber: Int, currentGroupCount: Int, scenes: Collection<TScene> = emptyList()) {
+        (OBSState.scenes + scenes).distinct().forEach { scene ->
+            scene.setGroups(shiftGroupsAfterDeletion(scene.groups, groupNumber))
+        }
+
+        val updatedSceneProperties = sceneProperties.tScenes.map { scene ->
+            scene.copy(groups = shiftGroupsAfterDeletion(scene.groups, groupNumber))
+        }
+        sceneProperties.tScenes.clear()
+        sceneProperties.tScenes.addAll(updatedSceneProperties)
+
+        val updatedNames = HashMap<Int, String>()
+        groupNames.names.forEach { (key, value) ->
+            when {
+                key < groupNumber -> updatedNames[key] = value
+                key > groupNumber -> updatedNames[key - 1] = value
+            }
+        }
+        groupNames.names.clear()
+        groupNames.names.putAll(updatedNames)
+
+        groupCount = (currentGroupCount - 1).coerceAtLeast(0)
+    }
+
+    private fun shiftGroupsAfterDeletion(groups: Set<Int>, deletedGroup: Int): Set<Int> {
+        return groups.mapNotNull { group ->
+            when {
+                group < deletedGroup -> group
+                group > deletedGroup -> group - 1
+                else -> null
+            }
+        }.toSet()
     }
 }

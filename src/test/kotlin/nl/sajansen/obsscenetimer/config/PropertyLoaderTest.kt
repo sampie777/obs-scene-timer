@@ -185,4 +185,30 @@ class PropertyLoaderTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun testSaveAndLoadGroupNamesInConfig() {
+        val tempDir = Files.createTempDirectory("obs-scene-timer-group-names-test-").toFile()
+        try {
+            val targetFile = tempDir.resolve("obs-scene-timer.properties")
+            PropertyLoader.setPropertiesFileForTest(targetFile)
+            PropertyLoader.writeToFile = true
+
+            Config.groupNames.names.clear()
+            Config.setGroupName(1, "Intro")
+            Config.setGroupName(3, "Cameras")
+            Config.save()
+
+            Config.groupNames.names.clear()
+            PropertyLoader.load()
+            PropertyLoader.loadConfig(Config::class.java)
+
+            assertEquals("Intro", Config.getGroupName(1))
+            assertEquals("2", Config.getGroupName(2))
+            assertEquals("Cameras", Config.getGroupName(3))
+        } finally {
+            Config.groupNames.names.clear()
+            tempDir.deleteRecursively()
+        }
+    }
 }

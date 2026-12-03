@@ -6,6 +6,8 @@ fun resetConfig() {
     Config.obsHost = "localhost"
     Config.obsPort = 4455
     Config.sceneProperties.tScenes.clear()
+    Config.groupNames.names.clear()
+    Config.groupCount = -1
     Config.remoteSyncClientEnabled = false
     Config.mainWindowsIsMaximized = false
     Config.mainWindowAlwaysOnTop = false

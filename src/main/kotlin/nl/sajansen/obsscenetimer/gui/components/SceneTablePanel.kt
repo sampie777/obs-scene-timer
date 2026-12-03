@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import getTimeAsClock
 import nl.sajansen.obsscenetimer.ScenesUiState
+import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.gui.utils.AppIcons
 import nl.sajansen.obsscenetimer.objects.TScene
 import nl.sajansen.obsscenetimer.obs.OBSClientStatus
@@ -261,7 +262,7 @@ private fun SceneTableRow(
     val tooltip = if (scene.groups.isEmpty()) {
         null
     } else {
-        "Group(s): ${scene.groups.joinToString(", ")}"
+        "Group(s): ${scene.groups.sorted().joinToString(", ") { Config.getGroupName(it) }}"
     }
 
     Row(
