@@ -21,6 +21,7 @@ class EventSocket : WebSocketAdapter() {
 
         logger.info("Currently ${ServerStatus.clients.size} clients connected")
         AppState.refreshRemoteSync()
+        TimerServer.sendCurrentStateToClient(session)
     }
 
     override fun onWebSocketClose(statusCode: Int, reason: String?) {

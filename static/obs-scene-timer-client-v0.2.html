@@ -4,19 +4,24 @@
 # CONFIGURATION
 
 Query parameters can be used to set some settings:
-- 'address=...' overrides the hard-coded address for the websocket to connect to (the address of
-   the master OBS Scene Timer)
-- 'scale=...' scales the text in percentage: 100 is normal scale
+- 'address=...' overrides the WebSocket address to connect to (the address of the master OBS Scene Timer).
+   When served directly by TimerServer (e.g. http://localhost:4050), the current host is used automatically.
+- 'scale=...' scales the text in percentage: 100 is normal scale.
 - 'alignment=...' specifies how the two clocks must be aligned: "horizontal" or "vertical" (default). Note that
-   if the page size gets to small, the clocks will auto realign themselves to fit in the page.
+   if the page size gets too small, the clocks will auto realign themselves to fit in the page.
+- 'transparent=true' enables transparent background mode for OBS Browser Sources (with high-contrast text colors
+   and auto-hiding the connection status once connected).
+- 'scene=false' hides the scene name display.
+- 'progress=false' hides the progress bar.
 
 For example:
-- http://obs-scene-timer-client.html?address=ws://localhost:4050&scale=150 lets this client
-connect to localhost:4050 (which is also the default value) and scales the text to 150%.
-- http://obs-scene-timer-client.html?scale=50 uses the default address but scales the text to 50%.
-- http://obs-scene-timer-client.html?alignment=horizontal&scale=50 the clocks will be displayed next to each other.
+- http://localhost:4050/?transparent=true&scale=75 serves the overlay directly from TimerServer with a
+  transparent background for an OBS Browser Source.
+- http://localhost:4050/?alignment=horizontal&scale=50 displays the clocks next to each other at 50% scale.
+- file:///path/to/obs-scene-timer-client-v0.2.html?address=ws://localhost:4050&scale=150 connects to
+  localhost:4050 and scales the text to 150%.
 
-Setting the address/scale by query parameter (URL) overrules the values below set by script.
+Setting options by query parameter (URL) overrules the values below set by script.
 
 
 Not last and also not least, make sure "Remote Sync server" is running in OBS Scene Timer!
@@ -29,9 +34,10 @@ Good luck!
 <html lang="en">
 <head>
     <script type="application/javascript">
-        /* The address of the OBS Scene Timer server to connect to. This value will be overruled
-        by a present query parameter. */
-        const OBS_Scene_Timer_websocket_url = "ws://localhost:4050";
+        /* Optional WebSocket URL override (e.g. "ws://localhost:4050"). Leave empty to auto-detect
+        from the current page host when served via HTTP, or fall back to ws://localhost:4050.
+        This value will be overruled by a present 'address' query parameter. */
+        const OBS_Scene_Timer_websocket_url = "";
     </script>
     <style type="text/css">
         /*
@@ -45,6 +51,11 @@ Good luck!
             /* The overall font size / scale. Adjust this value to scale everything up/down.
             This value will be overruled by a present query parameter. */
             font-size: 100%;
+        }
+
+        #scene-name {
+            /* Relative font size for the current scene name display */
+            font-size: 3em;
         }
 
         #elapsed-time {
@@ -109,12 +120,32 @@ Good luck!
 
         #wrapper {
             height: 100%;
-            padding: 7px;
+            padding: 16px;
             box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+        }
+
+        #scene-name {
+            font-weight: 600;
+            text-align: center;
+            max-width: 100%;
+            padding: 0.15em 1em 0;
+            box-sizing: border-box;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex-shrink: 0;
+            min-height: 1.2em;
         }
 
         #clock-wrapper {
-            height: 100%;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -128,6 +159,9 @@ Good luck!
 
         #connection-state {
             position: absolute;
+            top: 8px;
+            left: 10px;
+            font-size: 0.875rem;
         }
 
         #remaining-time {
@@ -137,18 +171,80 @@ Good luck!
             opacity: 0.3;
             text-align: center;
         }
+
+        #progress-bar-container {
+            width: 85%;
+            max-width: 800px;
+            padding: 0.5em 0 0.75em;
+            flex-shrink: 0;
+            display: none;
+        }
+
+        #progress-bar-track {
+            width: 100%;
+            height: 0.75em;
+            min-height: 6px;
+            border-radius: 999px;
+            background-color: rgba(0, 0, 0, 0.16);
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        #progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            border-radius: 999px;
+            background-color: currentColor;
+            transition: width 0.25s ease;
+        }
+
+        body.transparent,
+        #wrapper.transparent,
+        #wrapper.transparent.NEUTRAL,
+        #wrapper.transparent.APPROACHING,
+        #wrapper.transparent.EXCEEDED {
+            background-color: transparent !important;
+        }
+
+        #wrapper.transparent {
+            color: rgb(255, 255, 255);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+        }
+
+        #wrapper.transparent.NEUTRAL {
+            color: rgb(255, 255, 255);
+        }
+
+        #wrapper.transparent.APPROACHING {
+            color: rgb(255, 183, 0);
+        }
+
+        #wrapper.transparent.EXCEEDED {
+            color: rgb(255, 68, 68);
+        }
+
+        #wrapper.transparent #progress-bar-track {
+            background-color: rgba(0, 0, 0, 0.45);
+            box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+        }
+
+        #wrapper.transparent #connection-state.connected {
+            display: none;
+        }
     </style>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="version" content="0.2">
-    <link rel="shortcut icon" href="https://raw.githubusercontent.com/sampie777/obs-scene-timer/master/src/main/resources/nl/sajansen/obsscenetimer/icon.ico"/>
+    <link rel="shortcut icon" href="favicon.ico"/>
     <title>OBS Scene Timer</title>
 </head>
 <body>
 <div id="wrapper">
     <noscript><h1>JavaScript is required.</h1></noscript>
     <div id="connection-state">Not connected...</div>
+
+    <div id="scene-name" title="Current scene"></div>
 
     <div id="clock-wrapper">
         <div>
@@ -159,6 +255,12 @@ Good luck!
         <div>
             <div id="remaining-time-title" class="clock-titles">Remaining</div>
             <div id="remaining-time" class="clock" title="Remaining time"></div>
+        </div>
+    </div>
+
+    <div id="progress-bar-container" aria-hidden="true">
+        <div id="progress-bar-track">
+            <div id="progress-bar-fill"></div>
         </div>
     </div>
 </div>
@@ -183,18 +285,25 @@ Good luck!
         EXCEEDED: "EXCEEDED",
     });
 
-    const Page = (function () {
+    const Page = (() => {
         const _wrapperElement = document.getElementById("wrapper");
         const _connectionStateElement = document.getElementById("connection-state");
+        const _sceneNameElement = document.getElementById("scene-name");
         const _clockWrapperElement = document.getElementById("clock-wrapper");
         const _elapsedTimeElement = document.getElementById("elapsed-time");
         const _elapsedTimeTitleElement = document.getElementById("elapsed-time-title");
         const _remainingTimeElement = document.getElementById("remaining-time");
         const _remainingTimeTitleElement = document.getElementById("remaining-time-title");
+        const _progressBarContainerElement = document.getElementById("progress-bar-container");
+        const _progressBarFillElement = document.getElementById("progress-bar-fill");
+
+        let _showSceneName = true;
+        let _showProgressBar = true;
 
         return {
-            setConnectionState: (connectionState) => {
+            setConnectionState: (connectionState, isConnected = false) => {
                 _connectionStateElement.innerText = connectionState;
+                _connectionStateElement.classList.toggle("connected", isConnected);
             },
 
             setConnectionAddress: (text) => {
@@ -207,6 +316,16 @@ Good luck!
                 if (!text) return;
 
                 document.title = text + " - " + document.title;
+            },
+
+            setSceneNameEnabled: (isEnabled) => {
+                _showSceneName = isEnabled;
+                _sceneNameElement.style.display = isEnabled ? "block" : "none";
+            },
+
+            setSceneName: (text) => {
+                if (!_showSceneName) return;
+                _sceneNameElement.innerText = text || "";
             },
 
             setElapsedTimeText: (text) => {
@@ -222,12 +341,33 @@ Good luck!
                 _remainingTimeTitleElement.style.display = isVisible ? "block" : "none";
             },
 
+            setProgressBarEnabled: (isEnabled) => {
+                _showProgressBar = isEnabled;
+                if (!isEnabled) {
+                    _progressBarContainerElement.style.display = "none";
+                }
+            },
+
+            setProgress: (isTimed, elapsedSeconds, maxSeconds) => {
+                if (!_showProgressBar || !isTimed || !maxSeconds || maxSeconds <= 0) {
+                    _progressBarContainerElement.style.display = "none";
+                    _progressBarFillElement.style.width = "0%";
+                    return;
+                }
+
+                const ratio = Math.min(1, Math.max(0, (elapsedSeconds || 0) / maxSeconds));
+                _progressBarContainerElement.style.display = "block";
+                _progressBarFillElement.style.width = (ratio * 100).toFixed(2) + "%";
+            },
+
             setTheme: (themeName) => {
                 _wrapperElement.classList.remove(TimerState.NEUTRAL);
                 _wrapperElement.classList.remove(TimerState.APPROACHING);
                 _wrapperElement.classList.remove(TimerState.EXCEEDED);
 
-                _wrapperElement.classList.add(themeName);
+                if (themeName) {
+                    _wrapperElement.classList.add(themeName);
+                }
             },
 
             setFontSize: (percentage) => {
@@ -237,80 +377,96 @@ Good luck!
             setClockAlignment: (alignment) => {
                 _clockWrapperElement.style.flexDirection = alignment;
             },
+
+            setTransparentMode: (isTransparent) => {
+                document.body.classList.toggle("transparent", isTransparent);
+                _wrapperElement.classList.toggle("transparent", isTransparent);
+            },
         };
     })();
 
     class TimerMessage {
         sceneName = "";
         elapsedTime = "";
+        elapsedTimeRaw = 0;
         timerState = TimerState.NEUTRAL;
         isTimed = false;
         remainingTime = "";
+        remainingTimeRaw = -1;
+        maximumTime = -1;
         timestamp = undefined;
         messageType = "TimerMessage";
 
-        static fromJson(json) {
+        static fromJson = (json) => {
             const object = JSON.parse(json);
             const timerMessage = new TimerMessage();
             timerMessage.sceneName = object.sceneName;
             timerMessage.elapsedTime = object.elapsedTime;
-            timerMessage.timerState = TimerState[object.timerState];
-            timerMessage.isTimed = object.isTimed;
-            timerMessage.remainingTime = object.remainingTime;
+            timerMessage.elapsedTimeRaw = object.elapsedTimeRaw ?? 0;
+            timerMessage.timerState = TimerState[object.timerState] ?? TimerState.NEUTRAL;
+            timerMessage.isTimed = Boolean(object.isTimed);
+            timerMessage.remainingTime = object.remainingTime ?? "";
+            timerMessage.remainingTimeRaw = object.remainingTimeRaw ?? -1;
+            timerMessage.maximumTime = object.maximumTime ?? -1;
             timerMessage.timestamp = object.timestamp;
             timerMessage.messageType = object.messageType;
             return timerMessage;
-        }
+        };
     }
 
     class WebsocketClient {
-        address = 'ws://localhost:4050'
-        connectionRetryTimoutDuration = 5000
+        address = "ws://localhost:4050";
+        connectionRetryTimoutDuration = 5000;
 
-        _ws = undefined
-        _connectionRetryTimeout = undefined
-        _previousMessageTimestamp = undefined
+        _ws = undefined;
+        _connectionRetryTimeout = undefined;
+        _previousMessageTimestamp = undefined;
 
         connect() {
-            Page.setConnectionState(ConnectionState.CONNECTING);
+            Page.setConnectionState(ConnectionState.CONNECTING, false);
             Page.setConnectionAddress(this.address);
 
-            this._ws = new WebSocket(this.address)
+            this._ws = new WebSocket(this.address);
 
             this._ws.onopen = () => {
                 console.log("Connected to server: " + this.address);
                 window.clearTimeout(this._connectionRetryTimeout);
 
-                Page.setConnectionState(ConnectionState.CONNECTED);
-            }
+                Page.setConnectionState(ConnectionState.CONNECTED, true);
+            };
 
             this._ws.onclose = () => {
-                let retryTimeoutInSeconds = Math.round(this.connectionRetryTimoutDuration / 1000.0);
+                const retryTimeoutInSeconds = Math.round(this.connectionRetryTimoutDuration / 1000.0);
                 console.log(`Disconnected with server. Retrying in ${retryTimeoutInSeconds} seconds...`);
-                Page.setConnectionState(ConnectionState.RECONNECTING);
+                Page.setConnectionState(ConnectionState.RECONNECTING, false);
                 Page.setDocumentSubtitle();
+                Page.setSceneName("");
+                Page.setProgress(false, 0, 0);
 
                 this._connectionRetryTimeout = window.setTimeout(
                     this.livenessCheck.bind(this),
                     this.connectionRetryTimoutDuration);
-            }
+            };
 
             this._ws.onmessage = (e) => {
                 let message;
                 try {
                     message = TimerMessage.fromJson(e.data);
-                } catch (e) {
-                    return console.error("Data is not JSON serializable");
+                } catch (err) {
+                    console.error("Data is not JSON serializable");
+                    return;
                 }
 
                 this.processTimerMessage(message);
-            }
+            };
         }
 
         disconnect() {
             if (this._ws) this._ws.close();
-            Page.setConnectionState(ConnectionState.DISCONNECTED);
+            Page.setConnectionState(ConnectionState.DISCONNECTED, false);
             Page.setDocumentSubtitle();
+            Page.setSceneName("");
+            Page.setProgress(false, 0, 0);
         }
 
         livenessCheck() {
@@ -326,58 +482,87 @@ Good luck!
             if (this._previousMessageTimestamp != null && timerMessage.timestamp != null && timerMessage.timestamp < this._previousMessageTimestamp) {
                 return;
             }
-            this._previousMessageTimestamp = timerMessage.timestamp
+            this._previousMessageTimestamp = timerMessage.timestamp;
 
             Page.setDocumentSubtitle(timerMessage.sceneName);
+            Page.setSceneName(timerMessage.sceneName);
             Page.setRemainingTimeVisible(timerMessage.isTimed);
             Page.setRemainingTimeText(timerMessage.remainingTime);
             Page.setElapsedTimeText(timerMessage.elapsedTime);
+            Page.setProgress(timerMessage.isTimed, timerMessage.elapsedTimeRaw, timerMessage.maximumTime);
             Page.setTheme(timerMessage.timerState);
         }
     }
 
-    function getQueryParameter(name, url = window.location.search) {
+    const getQueryParameter = (name, url = window.location.search) => {
         if (typeof URLSearchParams !== "undefined") {
             const queryParams = new URLSearchParams(url);
             return queryParams.get(name);
         }
 
         // IE rubbish. See https://stackoverflow.com/a/901144/2806723
-        name = name.replace(/[\[\]]/g, '\\$&');
-        const regex = new RegExp('[?&]' + name + '(=([^&#]*)|&|#|$)');
+        const escapedName = name.replace(/[\[\]]/g, "\\$&");
+        const regex = new RegExp("[?&]" + escapedName + "(=([^&#]*)|&|#|$)");
         const results = regex.exec(url);
         if (!results) return null;
-        if (!results[2]) return '';
-        return decodeURIComponent(results[2].replace(/\+/g, ' '));
-    }
+        if (!results[2]) return "";
+        return decodeURIComponent(results[2].replace(/\+/g, " "));
+    };
 
-    function getWebsocketUrl() {
+    const isParamEnabled = (value, defaultValue = false) => {
+        if (value === null) return defaultValue;
+        const normalized = value.trim().toLowerCase();
+        if (normalized === "true" || normalized === "1" || normalized === "yes" || normalized === "") return true;
+        if (normalized === "false" || normalized === "0" || normalized === "no") return false;
+        return defaultValue;
+    };
+
+    const getWebsocketUrl = () => {
         const queryParam = getQueryParameter("address");
         if (queryParam) {
             console.debug("Using query parameter: address=" + queryParam);
             return queryParam;
         }
 
-        if (typeof OBS_Scene_Timer_websocket_url !== "undefined") {
+        if (typeof OBS_Scene_Timer_websocket_url !== "undefined" && OBS_Scene_Timer_websocket_url) {
             console.debug("Using address set by script: " + OBS_Scene_Timer_websocket_url);
             return OBS_Scene_Timer_websocket_url;
         }
 
+        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+            const wsProtocol = window.location.protocol === "https:" ? "wss://" : "ws://";
+            const autoUrl = wsProtocol + window.location.host;
+            console.debug("Auto-detected websocket URL from page host: " + autoUrl);
+            return autoUrl;
+        }
+
         return "ws://localhost:4050";
-    }
+    };
 
 
     /* ****** INIT ******* */
 
-    Page.setConnectionState(ConnectionState.NOT_CONNECTED);
+    Page.setConnectionState(ConnectionState.NOT_CONNECTED, false);
     Page.setDocumentSubtitle();
-    if (getQueryParameter("scale")) {
-        Page.setFontSize(getQueryParameter("scale"));
+
+    const scaleParam = getQueryParameter("scale");
+    if (scaleParam) {
+        Page.setFontSize(scaleParam);
     }
-    if (getQueryParameter("alignment")) {
-        let alignment = getQueryParameter("alignment") === "horizontal" ? "row" : "column";
+
+    const alignmentParam = getQueryParameter("alignment");
+    if (alignmentParam) {
+        const alignment = alignmentParam === "horizontal" ? "row" : "column";
         Page.setClockAlignment(alignment);
     }
+
+    const bgParam = getQueryParameter("bg") ?? getQueryParameter("background");
+    const isTransparent = isParamEnabled(getQueryParameter("transparent"), false) ||
+        (bgParam !== null && bgParam.trim().toLowerCase() === "transparent");
+    Page.setTransparentMode(isTransparent);
+
+    Page.setSceneNameEnabled(isParamEnabled(getQueryParameter("scene"), true));
+    Page.setProgressBarEnabled(isParamEnabled(getQueryParameter("progress"), true));
 
     const websocketClient = new WebsocketClient();
     websocketClient.address = getWebsocketUrl();

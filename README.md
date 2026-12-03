@@ -56,28 +56,30 @@ This plugin only calculates source lengths for the following OBS sources:
 
 #### Web client
 
-There's a simple web client available which act as a child node for OBS Scene Timer. This file is downloadable at [Downloads](https://github.com/sampie777/obs-scene-timer/releases).
+When the Remote Sync server is enabled, OBS Scene Timer serves the built-in web client directly at `http://localhost:4050` (or `http://<server-host>:<remoteSyncServerPort>`). You can also open it via `Tools -> Remote sync -> Open web overlay`, or download the standalone HTML file at [Downloads](https://github.com/sampie777/obs-scene-timer/releases).
 
-This client is one single HTML file, which can be opened by most modern web browsers. As a matter of fact, it can also be opened by **OBS Browser source** (for display in multiview) or opened as a **custom OBS panel** (Views / Docks / Custom Browser Docks...). 
-
-> Remember to use the URL (starting with `file:///` following by the file's location). For this, you can open the HTML file in your browser and copy the URL in the address bar.  
+This client can be opened in any modern web browser, used as an **OBS Browser source** (for display in multiview or as a transparent stream overlay), or opened as a **custom OBS panel** (Views / Docks / Custom Browser Docks...).
 
 ##### Configuration
 
 Configuring this client can be done by modifying the source code, or by passing query parameters. The latter are arguments passed inside the URL. The following parameters are available:
 
-- `address` sets the address for the websocket to connect to (the address of the master OBS Scene Timer). Default is "ws://localhost:4050". 
+- `address` sets the address for the websocket to connect to (the address of the master OBS Scene Timer). When served over HTTP, it defaults to the current host; otherwise it defaults to `ws://localhost:4050`.
 - `scale` scales the text in percentage. Default is `100`, normal scale.
-- `alignment` specifies how the two clocks must be aligned: `horizontal` or `vertical` (default). Note that if the page size gets to small, the clocks will auto realign themselves to fit in the page.
+- `alignment` specifies how the two clocks must be aligned: `horizontal` or `vertical` (default). Note that if the page size gets too small, the clocks will auto realign themselves to fit in the page.
+- `transparent` enables transparent background mode (`true`/`false`, default `false`) for OBS Browser Sources, with high-contrast warning colors and auto-hiding connection status once connected.
+- `scene` shows or hides the current scene name display (`true`/`false`, default `true`).
+- `progress` shows or hides the progress bar for timed scenes (`true`/`false`, default `true`).
 
-The first parameters starts with `?` and the next parameters are stitched together with `&`.
+The first parameter starts with `?` and the next parameters are stitched together with `&`.
 
 For example:
-- `file:///path/to/file/obs-scene-timer-client.html?scale=50` uses the default address but scales the text to `50`%.
-- `file:///path/to/file/obs-scene-timer-client.html?address=ws://localhost:4050&scale=150` lets this client connect to `localhost:4050` (which is also the default value) and scales the text to `150`%.
-- `file:///path/to/file/obs-scene-timer-client.html?alignment=horizontal&scale=50` the clocks will be displayed next to each other and are scaled to `50`%.
+- `http://localhost:4050/?transparent=true&scale=75` loads the built-in overlay with a transparent background for an OBS Browser Source.
+- `http://localhost:4050/?scale=50` connects to the serving host and scales the text to `50`%.
+- `http://localhost:4050/?alignment=horizontal&scale=50` displays the clocks next to each other at `50`% scale.
+- `file:///path/to/file/obs-scene-timer-client-v0.2.html?address=ws://localhost:4050&scale=150` connects a local HTML file to `localhost:4050` and scales the text to `150`%.
 
-Setting the address/scale by query parameter (URL) overrules the values below set by script.
+Setting options by query parameter (URL) overrules the values set in script.
 
 I found that using a scale of 40% works perfectly fine for using the client as OBS dock, and 100% (and 1080 x 1920 px) for a OBS Browser source.
 

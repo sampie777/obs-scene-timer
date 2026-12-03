@@ -21,15 +21,17 @@ import kotlin.concurrent.timerTask
 object TimerServer : Server() {
     private val logger = LoggerFactory.getLogger(TimerServer::class.java.name)
 
-    private val port = Config.remoteSyncServerPort
+    private val port get() = Config.remoteSyncServerPort
+    private var connector: ServerConnector? = null
     private var isSetup = false
 
     private fun setup() {
         logger.info("Setting up timer server")
 
-        val connector = ServerConnector(this)
-        connector.port = port
-        addConnector(connector)
+        val serverConnector = ServerConnector(this)
+        serverConnector.port = port
+        connector = serverConnector
+        addConnector(serverConnector)
 
         val context = ServletContextHandler(ServletContextHandler.SESSIONS)
         context.contextPath = "/"
@@ -39,6 +41,8 @@ object TimerServer : Server() {
         context.addServlet(servletHolder, "/")
         isSetup = true
     }
+
+    internal fun boundPort(): Int = connector?.localPort ?: port
 
     /**
      * startServer() will start a Jetty server, which by default starts in its own thread
@@ -54,6 +58,8 @@ object TimerServer : Server() {
                 Notifications.add("Failed to initialize server: ${e.localizedMessage}", "Remote Sync")
                 AppState.refreshRemoteSync()
             }
+        } else {
+            connector?.port = port
         }
 
         logger.info("Starting timer server")
@@ -101,6 +107,14 @@ object TimerServer : Server() {
         }
 
         Thread { updateClientsWithTimerMessage() }.start()
+    }
+
+    fun sendCurrentStateToClient(session: Session) {
+        if (Config.remoteSyncClientEnabled || !Config.remoteSyncServerEnabled) {
+            return
+        }
+
+        Thread { sendMessageToClient(session, getCurrentTimerMessage().json()) }.start()
     }
 
     private fun updateClientsWithTimerMessage() {
