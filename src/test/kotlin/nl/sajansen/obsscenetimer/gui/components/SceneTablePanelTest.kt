@@ -321,58 +321,57 @@ class SceneTablePanelTest {
         assertEquals(longIconBounds.right, shortIconBounds.right, 0.5f)
         assertTrue(shortIconBounds.right < enabledInputBounds.left)
     }
-}
 
-@Test
-fun testSceneTableShowsGroupDotsLeftOfNameStackedMaxThreeVertically() = runComposeUiTest {
-    val ungroupedScene = TScene("Ungrouped", timeLimit = 10)
-    val multiGroupScene = TScene("MultiGroup", timeLimit = 20).apply {
-        setGroups(setOf(1, 2, 3, 4, 5, 6, 7))
-    }
+    @Test
+    fun testSceneTableShowsGroupDotsLeftOfNameStackedMaxThreeVertically() = runComposeUiTest {
+        val ungroupedScene = TScene("Ungrouped", timeLimit = 10)
+        val multiGroupScene = TScene("MultiGroup", timeLimit = 20).apply {
+            setGroups(setOf(1, 2, 3, 4, 5, 6, 7))
+        }
 
-    setContent {
-        AppTheme {
-            Box(modifier = Modifier.width(500.dp)) {
-                SceneTablePanel(
-                    state = ScenesUiState(
-                        scenes = listOf(ungroupedScene, multiGroupScene),
+        setContent {
+            AppTheme {
+                Box(modifier = Modifier.width(500.dp)) {
+                    SceneTablePanel(
+                        state = ScenesUiState(
+                            scenes = listOf(ungroupedScene, multiGroupScene),
+                        )
                     )
-                )
+                }
             }
         }
+
+        onNodeWithTag("scene_group_dots_Ungrouped").assertDoesNotExist()
+        onNodeWithTag("scene_group_dots_MultiGroup").assertIsDisplayed()
+
+        val dotsBounds = onNodeWithTag("scene_group_dots_MultiGroup").fetchSemanticsNode().boundsInRoot
+        val nameBounds = onNodeWithText("MultiGroup").fetchSemanticsNode().boundsInRoot
+        assertTrue(dotsBounds.right < nameBounds.left)
+
+        val dot1 = onNodeWithTag("scene_group_dot_MultiGroup_1").fetchSemanticsNode().boundsInRoot
+        val dot2 = onNodeWithTag("scene_group_dot_MultiGroup_2").fetchSemanticsNode().boundsInRoot
+        val dot3 = onNodeWithTag("scene_group_dot_MultiGroup_3").fetchSemanticsNode().boundsInRoot
+        val dot4 = onNodeWithTag("scene_group_dot_MultiGroup_4").fetchSemanticsNode().boundsInRoot
+        val dot5 = onNodeWithTag("scene_group_dot_MultiGroup_5").fetchSemanticsNode().boundsInRoot
+        val dot6 = onNodeWithTag("scene_group_dot_MultiGroup_6").fetchSemanticsNode().boundsInRoot
+        val dot7 = onNodeWithTag("scene_group_dot_MultiGroup_7").fetchSemanticsNode().boundsInRoot
+
+        // Column 1: 3 dots stacked vertically
+        assertEquals(dot1.left, dot2.left, 0.5f)
+        assertEquals(dot1.left, dot3.left, 0.5f)
+        assertTrue(dot1.bottom < dot2.top)
+        assertTrue(dot2.bottom < dot3.top)
+
+        // Column 2: continues horizontally to the right of column 1
+        assertTrue(dot4.left > dot1.right)
+        assertEquals(dot4.left, dot5.left, 0.5f)
+        assertEquals(dot4.left, dot6.left, 0.5f)
+        assertEquals(dot1.top, dot4.top, 0.5f)
+        assertEquals(dot2.top, dot5.top, 0.5f)
+        assertEquals(dot3.top, dot6.top, 0.5f)
+
+        // Column 3: continues horizontally to the right of column 2
+        assertTrue(dot7.left > dot4.right)
+        assertEquals(dot1.top, dot7.top, 0.5f)
     }
-
-    onNodeWithTag("scene_group_dots_Ungrouped").assertDoesNotExist()
-    onNodeWithTag("scene_group_dots_MultiGroup").assertIsDisplayed()
-
-    val dotsBounds = onNodeWithTag("scene_group_dots_MultiGroup").fetchSemanticsNode().boundsInRoot
-    val nameBounds = onNodeWithText("MultiGroup").fetchSemanticsNode().boundsInRoot
-    assertTrue(dotsBounds.right < nameBounds.left)
-
-    val dot1 = onNodeWithTag("scene_group_dot_MultiGroup_1").fetchSemanticsNode().boundsInRoot
-    val dot2 = onNodeWithTag("scene_group_dot_MultiGroup_2").fetchSemanticsNode().boundsInRoot
-    val dot3 = onNodeWithTag("scene_group_dot_MultiGroup_3").fetchSemanticsNode().boundsInRoot
-    val dot4 = onNodeWithTag("scene_group_dot_MultiGroup_4").fetchSemanticsNode().boundsInRoot
-    val dot5 = onNodeWithTag("scene_group_dot_MultiGroup_5").fetchSemanticsNode().boundsInRoot
-    val dot6 = onNodeWithTag("scene_group_dot_MultiGroup_6").fetchSemanticsNode().boundsInRoot
-    val dot7 = onNodeWithTag("scene_group_dot_MultiGroup_7").fetchSemanticsNode().boundsInRoot
-
-    // Column 1: 3 dots stacked vertically
-    assertEquals(dot1.left, dot2.left, 0.5f)
-    assertEquals(dot1.left, dot3.left, 0.5f)
-    assertTrue(dot1.bottom < dot2.top)
-    assertTrue(dot2.bottom < dot3.top)
-
-    // Column 2: continues horizontally to the right of column 1
-    assertTrue(dot4.left > dot1.right)
-    assertEquals(dot4.left, dot5.left, 0.5f)
-    assertEquals(dot4.left, dot6.left, 0.5f)
-    assertEquals(dot1.top, dot4.top, 0.5f)
-    assertEquals(dot2.top, dot5.top, 0.5f)
-    assertEquals(dot3.top, dot6.top, 0.5f)
-
-    // Column 3: continues horizontally to the right of column 2
-    assertTrue(dot7.left > dot4.right)
-    assertEquals(dot1.top, dot7.top, 0.5f)
-}
 }

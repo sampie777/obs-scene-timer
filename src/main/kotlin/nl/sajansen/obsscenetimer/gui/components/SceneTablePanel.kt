@@ -287,24 +287,26 @@ private fun SceneTableRow(
                 modifier = Modifier.weight(1f),
             ) {
                 Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (groupDots.isNotEmpty()) {
-                    GroupColorDots(
-                        groupDots = groupDots,
-                        sceneName = scene.name,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (groupDots.isNotEmpty()) {
+                        GroupColorDots(
+                            groupDots = groupDots,
+                            sceneName = scene.name,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = scene.name,
+                        fontSize = 15.sp,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                        fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
+                        color = appColors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(6.dp))
-                }Text(
-                    text = scene.name,
-                    fontSize = 15.sp,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                    fontStyle = if (scene.groups.isNotEmpty()) FontStyle.Italic else FontStyle.Normal,
-                    color = appColors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,modifier = Modifier.weight(1f),
-                )
                 }
             }
 
