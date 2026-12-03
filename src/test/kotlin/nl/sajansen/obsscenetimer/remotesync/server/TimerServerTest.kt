@@ -137,4 +137,29 @@ class TimerServerTest {
             wsClient.stop()
         }
     }
+
+    @Test
+    fun testRestartServerAppliesUpdatedPort() {
+        val firstPort = java.net.ServerSocket(0).use { it.localPort }
+        val secondPort = java.net.ServerSocket(0).use { it.localPort }
+
+        Config.remoteSyncServerEnabled = true
+        Config.remoteSyncServerPort = firstPort
+        TimerServer.startServer()
+        assertEquals(firstPort, TimerServer.boundPort())
+
+        Config.remoteSyncServerPort = secondPort
+        TimerServer.startServer()
+        assertEquals(secondPort, TimerServer.boundPort())
+
+        val httpClient = HttpClient.newHttpClient()
+        val response = httpClient.send(
+            HttpRequest.newBuilder(URI("http://localhost:$secondPort/")).GET().build(),
+            HttpResponse.BodyHandlers.discarding(),
+        )
+        assertEquals(200, response.statusCode())
+
+        TimerServer.stopServer()
+        assertEquals(secondPort, TimerServer.boundPort())
+    }
 }

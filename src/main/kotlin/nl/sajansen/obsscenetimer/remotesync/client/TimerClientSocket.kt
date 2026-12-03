@@ -13,6 +13,7 @@ import org.eclipse.jetty.websocket.api.Session
 import org.eclipse.jetty.websocket.api.annotations.*
 import org.slf4j.LoggerFactory
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @WebSocket
 class TimerClientSocket(
@@ -22,13 +23,18 @@ class TimerClientSocket(
 
     private val logger = LoggerFactory.getLogger(TimerClientSocket::class.java.name)
 
+    @Volatile
     private var session: Session? = null
-    private val latch = CountDownLatch(1)
+    @Volatile
+    private var latch = CountDownLatch(1)
+    @Volatile
+    private var intentionallyDisconnected = false
 
     @OnWebSocketConnect
     fun onConnect(session: Session) {
-        logger.info("Connected to server: ${session.remoteAddress.hostString}")
+        logger.info("Connected to server: ${session.remoteAddress?.hostString}")
         this.session = session
+        intentionallyDisconnected = false
         latch.countDown()
 
         onConnectCallback.invoke()
@@ -58,39 +64,50 @@ class TimerClientSocket(
 
     @OnWebSocketClose
     fun onClose(session: Session, @Suppress("UNUSED_PARAMETER") status: Int, reason: String?) {
-        logger.info("Connection closed with: ${session.remoteAddress.hostString}. Reason: $reason")
-        Notifications.add(
-            "Connection with timer server lost",
-            "Scene Timer",
-            severity = NotificationSeverity.WARNING,
-        )
+        logger.info("Connection closed with: ${session.remoteAddress?.hostString}. Reason: $reason")
+        this.session = null
+        latch = CountDownLatch(1)
+        if (!intentionallyDisconnected) {
+            Notifications.add(
+                "Connection with timer server lost",
+                "Scene Timer",
+                severity = NotificationSeverity.WARNING,
+            )
+        }
 
         onCloseCallback.invoke(reason)
     }
 
     fun sendMessage(message: String) {
         logger.info("Sending message: $message")
-        if (session == null) {
+        val currentSession = session
+        if (currentSession == null || !currentSession.isOpen) {
             logger.warn("Cannot send message: not connected")
             return
         }
 
         try {
-            session!!.remote.sendString(message)
+            currentSession.remote.sendString(message)
         } catch (e: Exception) {
             logger.error("Failed to send message to timer server. ${e.localizedMessage}")
             Rollbar.error(
                 e,
-                mapOf("message" to message, "session" to session, "remote" to session?.remote),
+                mapOf("message" to message, "session" to currentSession, "remote" to currentSession.remote),
                 "Failed to send message to timer server"
             )
             e.printStackTrace()
         }
     }
 
+    fun awaitConnect(timeout: Long, unit: TimeUnit): Boolean = latch.await(timeout, unit)
+
     fun disconnect() {
         logger.info("Disconnecting client socket")
-        session?.close()
+        intentionallyDisconnected = true
+        val currentSession = session
+        session = null
+        latch = CountDownLatch(1)
+        currentSession?.close()
     }
 
     private fun processTimerMessage(message: TimerMessage) {

@@ -175,7 +175,7 @@ object RemoteSyncController {
     }
 
     fun openWebOverlay() {
-        val url = "http://localhost:${Config.remoteSyncServerPort}"
+        val url = "http://localhost:${TimerServer.boundPort()}"
         logger.info("Opening web overlay at $url")
         openWebURL(url, "Open web overlay")
     }

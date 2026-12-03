@@ -16,8 +16,9 @@ import org.eclipse.jetty.servlet.ServletContextHandler
 import org.eclipse.jetty.servlet.ServletHolder
 import org.eclipse.jetty.websocket.api.Session
 import org.slf4j.LoggerFactory
-import java.util.*
-import kotlin.concurrent.timerTask
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 object TimerServer : Server() {
     private val logger = LoggerFactory.getLogger(TimerServer::class.java.name)
@@ -25,6 +26,11 @@ object TimerServer : Server() {
     private val port get() = Config.remoteSyncServerPort
     private var connector: ServerConnector? = null
     private var isSetup = false
+    private val messageExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "TimerServer-Messages").apply {
+            isDaemon = true
+        }
+    }
 
     private fun setup() {
         logger.info("Setting up timer server")
@@ -43,7 +49,7 @@ object TimerServer : Server() {
         isSetup = true
     }
 
-    internal fun boundPort(): Int = connector?.localPort ?: port
+    internal fun boundPort(): Int = connector?.localPort?.takeIf { it > 0 } ?: port
 
     /**
      * startServer() will start a Jetty server, which by default starts in its own thread
@@ -62,8 +68,26 @@ object TimerServer : Server() {
                     severity = NotificationSeverity.ERROR,
                 )
                 AppState.refreshRemoteSync()
+                return
             }
         } else {
+            if (isStarted || isRunning) {
+                if (connector?.port == port && (port != 0 || boundPort() > 0)) {
+                    logger.info("Timer server already running on port ${boundPort()}")
+                    return
+                }
+                logger.info("Restarting timer server for updated port $port")
+                try {
+                    stop()
+                } catch (e: Exception) {
+                    logger.warn("Failed to stop timer server before port update. ${e.localizedMessage}")
+                }
+            } else if (isFailed) {
+                try {
+                    stop()
+                } catch (_: Exception) {
+                }
+            }
             connector?.port = port
         }
 
@@ -99,6 +123,8 @@ object TimerServer : Server() {
                 "Remote Sync",
                 severity = NotificationSeverity.ERROR,
             )
+        } finally {
+            ServerStatus.clients.clear()
         }
 
         logger.info("Timer server stopped")
@@ -115,7 +141,7 @@ object TimerServer : Server() {
             return
         }
 
-        Thread { updateClientsWithTimerMessage() }.start()
+        messageExecutor.execute { updateClientsWithTimerMessage() }
     }
 
     fun onTimerRefreshed() {
@@ -123,15 +149,15 @@ object TimerServer : Server() {
             return
         }
 
-        Thread { updateClientsWithTimerMessage() }.start()
+        messageExecutor.execute { updateClientsWithTimerMessage() }
     }
 
     fun sendCurrentStateToClient(session: Session) {
-        if (Config.remoteSyncClientEnabled || !Config.remoteSyncServerEnabled) {
+        if (Config.remoteSyncClientEnabled || (!Config.remoteSyncServerEnabled && !isStarted && !isStarting)) {
             return
         }
 
-        Thread { sendMessageToClient(session, getCurrentTimerMessage().json()) }.start()
+        messageExecutor.execute { sendMessageToClient(session, getCurrentTimerMessage().json()) }
     }
 
     private fun updateClientsWithTimerMessage() {
@@ -142,21 +168,20 @@ object TimerServer : Server() {
     }
 
     private fun sendMessageToClient(it: Session, message: String, retries: Int = 2) {
+        if (!it.isOpen) {
+            return
+        }
+
         try {
             it.remote.sendString(message)
         } catch (e: IllegalStateException) {
             logger.error("Failed to send timer message to client. ${e.localizedMessage}")
 
             if (retries > 0 && e.message != null && e.message!!.startsWith("Blocking message pending")) {
-                val retryTimer = Timer(true)
-                retryTimer.schedule(timerTask {
-                    try {
-                        logger.info("Retrying sending of message")
-                        sendMessageToClient(it, message, retries - 1)
-                    } finally {
-                        retryTimer.cancel()
-                    }
-                }, 100)
+                messageExecutor.schedule({
+                    logger.info("Retrying sending of message")
+                    sendMessageToClient(it, message, retries - 1)
+                }, 100, TimeUnit.MILLISECONDS)
                 return
             }
 

@@ -16,7 +16,7 @@ class EventSocket : WebSocketAdapter() {
         logger.info("Socket Connected: $session")
         super.onWebSocketConnect(session)
 
-        sessionId = (this.session as WebSocketSession).connection.id
+        sessionId = (session as? WebSocketSession)?.connection?.id ?: session.hashCode().toString()
         ServerStatus.clients[sessionId] = session
 
         logger.info("Currently ${ServerStatus.clients.size} clients connected")
