@@ -401,32 +401,42 @@ fun MainWindow(
             val appColors = LocalAppThemeColors.current
             SyncWindowThemeBackground(awtWindow)
 
-            HorizontalSplitPane(
-                dividerPositionDp = dividerPositionDp,
-                onDividerPositionChanged = { dividerPositionDp = it },
-                modifier = Modifier.fillMaxSize().background(appColors.background),
-                leftContent = {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        SceneTablePanel(
-                            state = scenesState,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+            if (statusState.remoteSyncClientEnabled) {
+                TimerPanel(
+                    state = timerState,
+                    statusState = statusState,
+                    notificationsState = notificationsState,
+                    onOpenNotifications = { showNotificationsDialog = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                HorizontalSplitPane(
+                    dividerPositionDp = dividerPositionDp,
+                    onDividerPositionChanged = { dividerPositionDp = it },
+                    modifier = Modifier.fillMaxSize().background(appColors.background),
+                    leftContent = {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            SceneTablePanel(
+                                state = scenesState,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            )
+                            HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
+                            OBSStatusBar(
+                                statusState = statusState,
+                                notificationsState = notificationsState,
+                                onOpenNotifications = { showNotificationsDialog = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                    rightContent = {
+                        TimerPanel(
+                            state = timerState,
+                            modifier = Modifier.fillMaxSize(),
                         )
-                        HorizontalDivider(color = appColors.border.copy(alpha = 0.4f))
-                        OBSStatusBar(
-                            statusState = statusState,
-                            notificationsState = notificationsState,
-                            onOpenNotifications = { showNotificationsDialog = true },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
-                rightContent = {
-                    TimerPanel(
-                        state = timerState,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                },
-            )
+                    },
+                )
+            }
 
             if (showConfigDialog) {
                 ConfigDialog(onClose = { showConfigDialog = false })

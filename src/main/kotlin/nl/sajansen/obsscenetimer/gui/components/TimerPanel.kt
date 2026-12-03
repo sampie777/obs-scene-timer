@@ -5,16 +5,20 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -24,17 +28,34 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import nl.sajansen.obsscenetimer.NotificationsUiState
+import nl.sajansen.obsscenetimer.StatusUiState
 import nl.sajansen.obsscenetimer.TimerUiState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TimerState
+import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import nl.sajansen.obsscenetimer.themes.LocalAppThemeColors
 import nl.sajansen.obsscenetimer.themes.isMacOs
+import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
+
+internal fun formatClientStatusTooltip(statusState: StatusUiState): String {
+    val hostPort = "${statusState.remoteSyncServerHost}:${statusState.remoteSyncServerPort}"
+    return when (statusState.remoteSyncClientState) {
+        ConnectionState.CONNECTED -> "Connected to $hostPort"
+        ConnectionState.CONNECTING -> "Connecting to $hostPort..."
+        ConnectionState.RECONNECTING -> "Reconnecting to $hostPort..."
+        else -> "Server: $hostPort (${statusState.remoteSyncClientState.text})"
+    }
+}
 
 @Composable
 fun TimerPanel(
     state: TimerUiState,
+    statusState: StatusUiState = StatusUiState(),
+    notificationsState: NotificationsUiState = NotificationsUiState(),
+    onOpenNotifications: () -> Unit = {},
     onResetTimer: () -> Unit = { OBSSceneTimer.reset() },
     modifier: Modifier = Modifier,
 ) {
@@ -75,49 +96,61 @@ fun TimerPanel(
             .padding(16.dp)
             .testTag("timer_panel"),
     ) {
-        // Top bar: Media status + Scene title + Reset / Client mode
-        Box(
+        // Top bar: Media status + Scene title + Reset / Client status & notifications
+        TimerHeaderRow(
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (!state.remoteSyncClientMode && (state.isPaused || state.isLooping)) {
-                val mediaStatusText = listOfNotNull(
-                    if (state.isPaused) "Paused" else null,
-                    if (state.isLooping) "Looping" else null,
-                ).joinToString(" • ")
+            left = {
+                if (!state.remoteSyncClientMode && (state.isPaused || state.isLooping)) {
+                    val mediaStatusText = listOfNotNull(
+                        if (state.isPaused) "Paused" else null,
+                        if (state.isLooping) "Looping" else null,
+                    ).joinToString(" • ")
 
-                Text(
-                    text = mediaStatusText,
-                    fontSize = 12.sp,
-                    fontStyle = FontStyle.Italic,
-                    color = targetForeground,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .testTag("timer_media_status"),
-                )
-            }
-
-            Text(
-                text = state.sceneDisplayName,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Medium,
-                color = targetForeground,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 96.dp)
-                    .testTag("timer_scene_label"),
-            )
-
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                if (state.remoteSyncClientMode) {
                     Text(
-                        text = "Client mode",
+                        text = mediaStatusText,
                         fontSize = 12.sp,
                         fontStyle = FontStyle.Italic,
                         color = targetForeground,
+                        modifier = Modifier.testTag("timer_media_status"),
                     )
+                }
+            },
+            center = {
+                Text(
+                    text = state.sceneDisplayName,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = targetForeground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .testTag("timer_scene_label"),
+                )
+            },
+            right = {
+                if (state.remoteSyncClientMode) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ClientStatusIndicator(
+                            statusState = statusState,
+                            foregroundColor = targetForeground,
+                        )
+                        NotificationsBellButton(
+                            unreadCount = notificationsState.unreadCount,
+                            onClick = onOpenNotifications,
+                            defaultTint = targetForeground,
+                            alertTint = if (effectiveState == TimerState.NEUTRAL) {
+                                appColors.notificationAlert
+                            } else {
+                                targetForeground
+                            },
+                            textColor = targetForeground,
+                        )
+                    }
                 } else {
                     val resetShortcutLabel = if (isMacOs()) "Option+R" else "Alt+R"
                     AppTooltip(text = "Reset timer to 0 ($resetShortcutLabel)") {
@@ -132,8 +165,8 @@ fun TimerPanel(
                         }
                     }
                 }
-            }
-        }
+            },
+        )
 
         // Center timers
         Column(
@@ -246,5 +279,86 @@ fun TimerProgressBar(
             center = Offset(cursorX, centerY),
             style = Stroke(width = strokeWidth),
         )
+    }
+}
+
+@Composable
+private fun TimerHeaderRow(
+    modifier: Modifier = Modifier,
+    left: @Composable () -> Unit,
+    center: @Composable () -> Unit,
+    right: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(contentAlignment = Alignment.CenterStart) { left() }
+            Box(contentAlignment = Alignment.Center) { center() }
+            Box(contentAlignment = Alignment.CenterEnd) { right() }
+        },
+    ) { measurables, constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val leftPlaceable = measurables[0].measure(looseConstraints)
+        val rightPlaceable = measurables[2].measure(looseConstraints)
+        val sideWidth = max(leftPlaceable.width, rightPlaceable.width)
+        val centerMaxWidth = (constraints.maxWidth - sideWidth * 2).coerceAtLeast(0)
+        val centerPlaceable = measurables[1].measure(
+            constraints.copy(minWidth = 0, maxWidth = centerMaxWidth, minHeight = 0),
+        )
+
+        val width = constraints.maxWidth
+        val height = maxOf(leftPlaceable.height, centerPlaceable.height, rightPlaceable.height)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(width, height) {
+            leftPlaceable.placeRelative(0, (height - leftPlaceable.height) / 2)
+            centerPlaceable.placeRelative(
+                (width - centerPlaceable.width) / 2,
+                (height - centerPlaceable.height) / 2,
+            )
+            rightPlaceable.placeRelative(
+                width - rightPlaceable.width,
+                (height - rightPlaceable.height) / 2,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClientStatusIndicator(
+    statusState: StatusUiState,
+    foregroundColor: Color,
+) {
+    val indicatorColor = when (statusState.remoteSyncClientState) {
+        ConnectionState.CONNECTED -> Color(0xFF22C55E)
+        ConnectionState.CONNECTING,
+        ConnectionState.RECONNECTING -> Color(0xFFF59E0B)
+        ConnectionState.CONNECTION_FAILED,
+        ConnectionState.DISCONNECTED,
+        ConnectionState.NOT_CONNECTED -> Color(0xFFEF4444)
+    }
+
+    AppTooltip(text = formatClientStatusTooltip(statusState)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.testTag("client_connection_status"),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(indicatorColor)
+                    .border(1.dp, foregroundColor.copy(alpha = 0.35f), CircleShape),
+            )
+            Text(
+                text = statusState.remoteSyncClientState.text,
+                fontSize = 12.sp,
+                fontStyle = FontStyle.Italic,
+                color = foregroundColor,
+                maxLines = 1,
+                modifier = Modifier.testTag("client_connection_status_text"),
+            )
+        }
     }
 }

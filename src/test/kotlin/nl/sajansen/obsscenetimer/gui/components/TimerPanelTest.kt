@@ -2,10 +2,14 @@ package nl.sajansen.obsscenetimer.gui.components
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
+import nl.sajansen.obsscenetimer.NotificationsUiState
+import nl.sajansen.obsscenetimer.StatusUiState
 import nl.sajansen.obsscenetimer.TimerUiState
 import nl.sajansen.obsscenetimer.objects.TimerState
+import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import nl.sajansen.obsscenetimer.themes.AppTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -56,12 +60,25 @@ class TimerPanelTest {
     @Test
     fun testResetButtonAndClientModeToggle() = runComposeUiTest {
         var resetClicked = false
+        var notificationsClicked = false
         val state = mutableStateOf(TimerUiState(remoteSyncClientMode = false))
+        val statusState = mutableStateOf(
+            StatusUiState(
+                remoteSyncClientEnabled = true,
+                remoteSyncClientState = ConnectionState.CONNECTING,
+                remoteSyncServerHost = "10.0.0.5",
+                remoteSyncServerPort = 4050,
+            )
+        )
+        val notificationsState = mutableStateOf(NotificationsUiState(unreadCount = 2))
 
         setContent {
             AppTheme(themeName = "DarkTheme") {
                 TimerPanel(
                     state = state.value,
+                    statusState = statusState.value,
+                    notificationsState = notificationsState.value,
+                    onOpenNotifications = { notificationsClicked = true },
                     onResetTimer = { resetClicked = true },
                 )
             }
@@ -69,10 +86,47 @@ class TimerPanelTest {
 
         onNodeWithTag("reset_timer_button").assertIsDisplayed().performClick()
         assertTrue(resetClicked)
+        onNodeWithTag("client_connection_status").assertDoesNotExist()
 
         state.value = state.value.copy(remoteSyncClientMode = true)
         onNodeWithTag("reset_timer_button").assertDoesNotExist()
-        onNodeWithText("Client mode").assertIsDisplayed()
+        onNodeWithText("Client mode").assertDoesNotExist()
+        onNodeWithTag("client_connection_status_text", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("Connecting...")
+        onNodeWithTag("notifications_button").assertIsDisplayed()
+        onNodeWithText("(2)", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("notifications_button").performClick()
+        assertTrue(notificationsClicked)
+
+        statusState.value = statusState.value.copy(remoteSyncClientState = ConnectionState.CONNECTED)
+        onNodeWithTag("client_connection_status_text", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextEquals("Connected")
+    }
+
+    @Test
+    fun testClientStatusTooltipFormatting() {
+        assertEquals(
+            "Connected to 10.0.0.5:4050",
+            formatClientStatusTooltip(
+                StatusUiState(
+                    remoteSyncClientState = ConnectionState.CONNECTED,
+                    remoteSyncServerHost = "10.0.0.5",
+                    remoteSyncServerPort = 4050,
+                )
+            ),
+        )
+        assertEquals(
+            "Connecting to localhost:4050...",
+            formatClientStatusTooltip(
+                StatusUiState(
+                    remoteSyncClientState = ConnectionState.CONNECTING,
+                    remoteSyncServerHost = "localhost",
+                    remoteSyncServerPort = 4050,
+                )
+            ),
+        )
     }
 
     @Test

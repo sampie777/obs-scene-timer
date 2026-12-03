@@ -210,42 +210,61 @@ fun OBSStatusBar(
             }
         }
 
-        val hasUnread = notificationsState.unreadCount > 0
-        val bellTooltip = if (hasUnread) "New notifications available" else "No new notifications"
+        NotificationsBellButton(
+            unreadCount = notificationsState.unreadCount,
+            onClick = onOpenNotifications,
+        )
+    }
+}
 
-        AppTooltip(text = bellTooltip) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                modifier = Modifier
-                    .height(32.dp)
-                    .defaultMinSize(minWidth = 32.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button, onClick = onOpenNotifications)
-                    .padding(horizontal = 6.dp)
-                    .testTag("notifications_button"),
-            ) {
-                Icon(
-                    imageVector = if (hasUnread) AppIcons.NotificationsActive else AppIcons.Notifications,
-                    contentDescription = bellTooltip,
-                    tint = if (hasUnread) appColors.notificationAlert else appColors.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-                if (hasUnread) {
-                    Text(
-                        text = "(${notificationsState.unreadCount})",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = appColors.onSurface,
-                        style = LocalTextStyle.current.copy(
-                            lineHeight = 12.sp,
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.Both,
-                            ),
+@Composable
+internal fun NotificationsBellButton(
+    unreadCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    defaultTint: androidx.compose.ui.graphics.Color? = null,
+    alertTint: androidx.compose.ui.graphics.Color? = null,
+    textColor: androidx.compose.ui.graphics.Color? = null,
+) {
+    val appColors = LocalAppThemeColors.current
+    val hasUnread = unreadCount > 0
+    val bellTooltip = if (hasUnread) "New notifications available" else "No new notifications"
+    val resolvedDefaultTint = defaultTint ?: appColors.onSurface
+    val resolvedAlertTint = alertTint ?: appColors.notificationAlert
+    val resolvedTextColor = textColor ?: appColors.onSurface
+
+    AppTooltip(text = bellTooltip) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            modifier = modifier
+                .height(32.dp)
+                .defaultMinSize(minWidth = 32.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 6.dp)
+                .testTag("notifications_button"),
+        ) {
+            Icon(
+                imageVector = if (hasUnread) AppIcons.NotificationsActive else AppIcons.Notifications,
+                contentDescription = bellTooltip,
+                tint = if (hasUnread) resolvedAlertTint else resolvedDefaultTint,
+                modifier = Modifier.size(20.dp),
+            )
+            if (hasUnread) {
+                Text(
+                    text = "($unreadCount)",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = resolvedTextColor,
+                    style = LocalTextStyle.current.copy(
+                        lineHeight = 12.sp,
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
                         ),
-                    )
-                }
+                    ),
+                )
             }
         }
     }
