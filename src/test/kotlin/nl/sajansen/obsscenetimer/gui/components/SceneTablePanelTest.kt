@@ -73,10 +73,10 @@ class SceneTablePanelTest {
             Config.save()
 
             assertTrue(SceneDurationHelper.applyInputText(scene, "0:42"))
-            assertTrue(targetFile.readText().contains("\"timeLimit\":42"))
+            assertTrue(targetFile.readText().contains("\"timeLimit\"\\:42"))
 
             SceneDurationHelper.resetToAutoCalculated(scene)
-            assertTrue(targetFile.readText().contains("\"timeLimit\":null"))
+            assertTrue(targetFile.readText().contains("\"timeLimit\"\\:null"))
         } finally {
             PropertyLoader.setPropertiesFileForTest(originalFile)
             PropertyLoader.writeToFile = originalWriteToFile
