@@ -2,6 +2,7 @@ import com.google.gson.GsonBuilder
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.SceneLogger
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.utils.Rollbar
@@ -124,7 +125,11 @@ fun openWebURL(url: String, subject: String = "Webbrowser"): Boolean {
         logger.error("Error during opening link '$url'. ${t.localizedMessage}")
         Rollbar.error(t, mapOf("url" to url), "Error during opening link '$url'")
         t.printStackTrace()
-        Notifications.popup("Failed to open link: $url", subject)
+        Notifications.popup(
+            "Failed to open link: $url",
+            subject,
+            severity = NotificationSeverity.ERROR,
+        )
     }
     return false
 }
@@ -149,7 +154,11 @@ fun <R> (() -> R).invokeWithCatch(
         t.printStackTrace()
 
         if (notificationMessage != null) {
-            Notifications.add(notificationMessage.invoke(t), notificationTitle)
+            Notifications.add(
+                notificationMessage.invoke(t),
+                notificationTitle,
+                severity = NotificationSeverity.ERROR,
+            )
         }
         defaultReturnValue
     }

@@ -1,6 +1,7 @@
 package nl.sajansen.obsscenetimer.objects
 
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.getAppDataDirectory
 import org.slf4j.LoggerFactory
@@ -49,7 +50,11 @@ object SceneLogger {
             logger.error("Failed to write to sceneLogger file. ${e.localizedMessage}")
             e.printStackTrace()
 
-            Notifications.add("Failed to write to sceneLogger file", "SceneLogger")
+            Notifications.add(
+                "Failed to write to sceneLogger file",
+                "SceneLogger",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -71,7 +76,11 @@ object SceneLogger {
             logger.error("Failed to create sceneLogger file. ${e.localizedMessage}")
             e.printStackTrace()
 
-            Notifications.add("Failed to create sceneLogger file", "SceneLogger")
+            Notifications.add(
+                "Failed to create sceneLogger file",
+                "SceneLogger",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 }

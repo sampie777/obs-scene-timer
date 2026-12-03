@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TScene
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
@@ -58,7 +59,11 @@ class TimerClientSocket(
     @OnWebSocketClose
     fun onClose(session: Session, @Suppress("UNUSED_PARAMETER") status: Int, reason: String?) {
         logger.info("Connection closed with: ${session.remoteAddress.hostString}. Reason: $reason")
-        Notifications.add("Connection with timer server lost", "Scene Timer")
+        Notifications.add(
+            "Connection with timer server lost",
+            "Scene Timer",
+            severity = NotificationSeverity.WARNING,
+        )
 
         onCloseCallback.invoke(reason)
     }

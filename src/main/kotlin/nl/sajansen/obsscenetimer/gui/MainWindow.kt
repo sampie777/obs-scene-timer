@@ -29,6 +29,7 @@ import nl.sajansen.obsscenetimer.gui.utils.loadBufferedImageResource
 import nl.sajansen.obsscenetimer.gui.utils.setTaskbarIconImage
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
 import nl.sajansen.obsscenetimer.objects.TimerState
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.obs.ObsSceneProcessor
@@ -157,6 +158,7 @@ object RemoteSyncController {
             Notifications.popup(
                 "Could not setup connection to remote sync server: ${e.localizedMessage}. Try restarting ${ApplicationInfo.name}",
                 "Remote Sync",
+                severity = NotificationSeverity.ERROR,
             )
         }
 

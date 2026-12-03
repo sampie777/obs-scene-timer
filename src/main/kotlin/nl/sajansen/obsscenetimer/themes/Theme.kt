@@ -1,6 +1,7 @@
 package nl.sajansen.obsscenetimer.themes
 
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
@@ -42,7 +43,11 @@ object Theme {
             logger.error("Failed to set theme to '$themeInternalName'. ${e.localizedMessage}")
             Rollbar.error(e, "Failed to set theme to '$themeInternalName'")
             e.printStackTrace()
-            Notifications.add("Failed to set theme to '$themeInternalName': ${e.localizedMessage}", "Theme")
+            Notifications.add(
+                "Failed to set theme to '$themeInternalName': ${e.localizedMessage}",
+                "Theme",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 

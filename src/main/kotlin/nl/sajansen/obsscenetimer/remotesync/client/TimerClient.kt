@@ -2,6 +2,7 @@ package nl.sajansen.obsscenetimer.remotesync.client
 
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.remotesync.objects.ConnectionState
 import org.eclipse.jetty.websocket.api.Session
@@ -79,7 +80,11 @@ object TimerClient {
         updateConnectionState(ConnectionState.CONNECTION_FAILED)
 
         if (!reconnecting) {
-            Notifications.add(message, "Scene Timer")
+            Notifications.add(
+                message,
+                "Scene Timer",
+                severity = NotificationSeverity.ERROR,
+            )
         }
 
         if (reconnect) {

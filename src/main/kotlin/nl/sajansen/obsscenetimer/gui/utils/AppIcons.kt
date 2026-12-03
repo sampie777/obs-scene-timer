@@ -63,6 +63,20 @@ object AppIcons {
         )
     }
 
+    val Info: ImageVector by lazy {
+        materialIcon(
+            name = "Filled.Info",
+            pathData = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
+        )
+    }
+
+    val Error: ImageVector by lazy {
+        materialIcon(
+            name = "Filled.Error",
+            pathData = "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
+        )
+    }
+
     private fun materialIcon(name: String, pathData: String): ImageVector {
         return ImageVector.Builder(
             name = name,

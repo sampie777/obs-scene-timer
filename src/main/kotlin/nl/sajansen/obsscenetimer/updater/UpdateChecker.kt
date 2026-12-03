@@ -5,6 +5,7 @@ import com.google.gson.JsonParseException
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.ApplicationInfo
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
@@ -34,7 +35,8 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
                 t.printStackTrace()
                 Notifications.add(
                     "Failed to check for updates. More detailed: ${t.localizedMessage}",
-                    "Updater"
+                    "Updater",
+                    severity = NotificationSeverity.WARNING,
                 )
             }
         }.start()
@@ -91,7 +93,8 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             Notifications.add(
                 "Failed to check for updates: invalid JSON response. " +
                         "Please inform the developer of this application. More detailed: ${e.localizedMessage}.",
-                "Updater"
+                "Updater",
+                severity = NotificationSeverity.WARNING,
             )
             null
         } catch (t: Throwable) {
@@ -105,7 +108,8 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             Notifications.add(
                 "Failed to check for updates: invalid response. " +
                         "Please inform the developer of this application. More detailed: ${t.localizedMessage}.",
-                "Updater"
+                "Updater",
+                severity = NotificationSeverity.WARNING,
             )
             null
         }
@@ -125,7 +129,8 @@ class UpdateChecker(private val urlProvider: wURL = wURL()) {
             Notifications.add(
                 "Failed to check for updates: invalid URL. " +
                         "Please inform the developer of this application. More detailed: ${e.localizedMessage}.",
-                "Updater"
+                "Updater",
+                severity = NotificationSeverity.WARNING,
             )
             null
         } catch (e: SocketException) {

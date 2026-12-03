@@ -20,6 +20,7 @@ class OBSSceneTimerTest {
         OBSSceneTimer.resetValue()
         OBSSceneTimer.setMaxTimerValue(0)
         OBSSceneTimer.nanoTimeProvider = System::nanoTime
+        OBSClient.stop(false)
         OBSState.scenes.clear()
         OBSState.currentScene = TScene("")
         OBSState.connectionStatus = OBSConnectionStatus.UNKNOWN

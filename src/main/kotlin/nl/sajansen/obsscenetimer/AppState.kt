@@ -259,7 +259,7 @@ object AppState {
     fun refreshNotifications() {
         _notificationsState.update { current ->
             current.copy(
-                notifications = Notifications.list.toList(),
+                notifications = Notifications.snapshot(),
                 unreadCount = Notifications.unreadNotifications,
             )
         }
@@ -268,7 +268,7 @@ object AppState {
     fun showPopupNotification(notification: Notification) {
         _notificationsState.update { current ->
             current.copy(
-                notifications = Notifications.list.toList(),
+                notifications = Notifications.snapshot(),
                 unreadCount = Notifications.unreadNotifications,
                 popupNotification = notification,
             )

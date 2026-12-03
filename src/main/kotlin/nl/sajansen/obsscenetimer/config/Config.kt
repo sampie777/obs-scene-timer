@@ -3,6 +3,7 @@ package nl.sajansen.obsscenetimer.config
 import nl.sajansen.obsscenetimer.gui.mainFrame.WindowTitle
 import nl.sajansen.obsscenetimer.objects.Json
 import nl.sajansen.obsscenetimer.objects.TScene
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.utils.Rollbar
@@ -117,7 +118,11 @@ object Config {
         } catch (e: Exception) {
             logger.error("Failed to load Config. ${e.localizedMessage}")
             e.printStackTrace()
-            Notifications.add("Failed to load configuration from file: ${e.localizedMessage}", "Configuration")
+            Notifications.add(
+                "Failed to load configuration from file: ${e.localizedMessage}",
+                "Configuration",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -146,7 +151,11 @@ object Config {
             }
 
             e.printStackTrace()
-            Notifications.add("Failed to save configuration to file: ${e.localizedMessage}", "Configuration")
+            Notifications.add(
+                "Failed to save configuration to file: ${e.localizedMessage}",
+                "Configuration",
+                severity = NotificationSeverity.ERROR,
+            )
         } catch (e: Exception) {
             logger.error("Failed to save Config. ${e.localizedMessage}")
             Rollbar.error(
@@ -158,7 +167,11 @@ object Config {
                 "Failed to save Config"
             )
             e.printStackTrace()
-            Notifications.add("Failed to save configuration to file: ${e.localizedMessage}", "Configuration")
+            Notifications.add(
+                "Failed to save configuration to file: ${e.localizedMessage}",
+                "Configuration",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -168,7 +181,11 @@ object Config {
         } catch (e: Exception) {
             logger.error("Could not get config key $key. ${e.localizedMessage}")
             e.printStackTrace()
-            Notifications.add("Could not get configuration setting: $key (${e.localizedMessage})", "Configuration")
+            Notifications.add(
+                "Could not get configuration setting: $key (${e.localizedMessage})",
+                "Configuration",
+                severity = NotificationSeverity.ERROR,
+            )
         }
         return null
     }
@@ -180,7 +197,11 @@ object Config {
             logger.error("Could not set config key $key. ${e.localizedMessage}")
             Rollbar.error(e, mapOf("key" to key, "value" to value), "Could not set config key $key")
             e.printStackTrace()
-            Notifications.add("Could not set configuration setting: $key (${e.localizedMessage})", "Configuration")
+            Notifications.add(
+                "Could not set configuration setting: $key (${e.localizedMessage})",
+                "Configuration",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 

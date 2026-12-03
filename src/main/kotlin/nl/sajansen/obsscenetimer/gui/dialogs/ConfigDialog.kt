@@ -22,6 +22,7 @@ import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.config.PropertyLoader
 import nl.sajansen.obsscenetimer.gui.components.AppTooltip
 import nl.sajansen.obsscenetimer.gui.mainFrame.WindowTitle
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSClient
 import nl.sajansen.obsscenetimer.obs.ObsSceneProcessor
@@ -266,6 +267,7 @@ class ConfigFormState {
         Notifications.add(
             "Failed to load GUI input for config key: <strong>$key</strong>. Delete your <i>${PropertyLoader.getPropertiesFile().name}</i> file and try again. (Error: $detail)",
             "Configuration",
+            severity = NotificationSeverity.ERROR,
         )
     }
 

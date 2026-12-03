@@ -4,6 +4,7 @@ import getTimeAsClock
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.TScene
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import org.slf4j.LoggerFactory
 import java.text.DateFormat
@@ -48,7 +49,11 @@ object SceneDurationHelper {
                 continue
             } catch (t: Throwable) {
                 logger.warn("Failed to parse duration input: '$trimmed'", t)
-                Notifications.add("Failed to parse duration input: '$trimmed'. Error: ${t.localizedMessage}")
+                Notifications.add(
+                    "Failed to parse duration input: '$trimmed'. Error: ${t.localizedMessage}",
+                    "Scene Duration",
+                    severity = NotificationSeverity.WARNING,
+                )
                 continue
             }
 

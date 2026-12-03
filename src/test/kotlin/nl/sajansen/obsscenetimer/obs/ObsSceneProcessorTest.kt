@@ -26,6 +26,7 @@ class ObsSceneProcessorTest {
         ObsMediaSync.stop()
         OBSSceneTimer.stop()
         OBSSceneTimer.resetValue()
+        OBSClient.stop(false)
         OBSState.currentScene = TScene("")
         OBSState.scenes.clear()
         OBSState.connectionStatus = OBSConnectionStatus.UNKNOWN

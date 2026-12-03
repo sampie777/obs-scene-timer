@@ -12,6 +12,7 @@ import isAddressLocalhost
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.*
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import nl.sajansen.obsscenetimer.utils.getVideoLengthOrZeroForFile
@@ -43,7 +44,11 @@ object ObsSceneProcessor {
                 logger.error("Could not process current scene. ${t.localizedMessage}")
                 Rollbar.error(t, mapOf("response" to response), "Could not process current scene")
                 t.printStackTrace()
-                Notifications.add("Could not process current scene: ${t.localizedMessage}", "OBS")
+                Notifications.add(
+                    "Could not process current scene: ${t.localizedMessage}",
+                    "OBS",
+                    severity = NotificationSeverity.ERROR,
+                )
             }
         }
     }
@@ -117,7 +122,11 @@ object ObsSceneProcessor {
                     logger.error("Failed to process scenes. ${t.localizedMessage}")
                     Rollbar.error(t, mapOf("response" to response), "Failed to process scenes")
                     t.printStackTrace()
-                    Notifications.add("Something went wrong during scenes processing: ${t.localizedMessage}", "OBS")
+                    Notifications.add(
+                        "Something went wrong during scenes processing: ${t.localizedMessage}",
+                        "OBS",
+                        severity = NotificationSeverity.ERROR,
+                    )
                     refreshGuiWithNewScenes()
                 }
             }
@@ -125,7 +134,11 @@ object ObsSceneProcessor {
             logger.error("Failed to retrieve scenes. ${t.localizedMessage}")
             Rollbar.error(t, "Failed to retrieve scenes")
             t.printStackTrace()
-            Notifications.add("Something went wrong during retrieving scenes: ${t.localizedMessage}", "OBS")
+            Notifications.add(
+                "Something went wrong during retrieving scenes: ${t.localizedMessage}",
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
             refreshGuiWithNewScenes()
         }
     }
@@ -216,14 +229,22 @@ object ObsSceneProcessor {
             } catch (e: ConnectException) {
                 logger.error("Failed to load scene items for scene '${scene.name}'. ${e.localizedMessage}")
                 e.printStackTrace()
-                Notifications.add("Could not load scene items for scene '${scene.name}': ${e.localizedMessage}", "OBS")
+                Notifications.add(
+                    "Could not load scene items for scene '${scene.name}': ${e.localizedMessage}",
+                    "OBS",
+                    severity = NotificationSeverity.ERROR,
+                )
 
                 onSceneCompleted()
             } catch (t: Throwable) {
                 logger.error("Failed to load scene items for scene '${scene.name}'. ${t.localizedMessage}")
                 Rollbar.error(t, mapOf("scene" to scene), "Failed to load scene items for scene '${scene.name}'")
                 t.printStackTrace()
-                Notifications.add("Could not load scene items for scene '${scene.name}': ${t.localizedMessage}", "OBS")
+                Notifications.add(
+                    "Could not load scene items for scene '${scene.name}': ${t.localizedMessage}",
+                    "OBS",
+                    severity = NotificationSeverity.ERROR,
+                )
 
                 onSceneCompleted()
             }
@@ -343,7 +364,11 @@ object ObsSceneProcessor {
                 source.settingsAreLoading = false
                 logger.error("Failed to load scene item sources settings for item '${source.name}'. ${e.localizedMessage}")
                 e.printStackTrace()
-                Notifications.add("Could not process scene item sources settings for item '${source.name}': ${e.localizedMessage}", "OBS")
+                Notifications.add(
+                    "Could not process scene item sources settings for item '${source.name}': ${e.localizedMessage}",
+                    "OBS",
+                    severity = NotificationSeverity.ERROR,
+                )
 
                 onSourceCompleted()
             } catch (t: Throwable) {
@@ -355,7 +380,11 @@ object ObsSceneProcessor {
                     "Failed to load scene item sources settings for item '${source.name}'"
                 )
                 t.printStackTrace()
-                Notifications.add("Could not process scene item sources settings for item '${source.name}': ${t.localizedMessage}", "OBS")
+                Notifications.add(
+                    "Could not process scene item sources settings for item '${source.name}': ${t.localizedMessage}",
+                    "OBS",
+                    severity = NotificationSeverity.ERROR,
+                )
 
                 onSourceCompleted()
             }
@@ -419,7 +448,11 @@ object ObsSceneProcessor {
                     } catch (t: Throwable) {
                         logger.warn("Could not process 'playlist' property '${settings["playlist"]}' for source '${source.name}'")
                         t.printStackTrace()
-                        Notifications.add("Could not process playlist for source '${source.name}'", "OBS")
+                        Notifications.add(
+                            "Could not process playlist for source '${source.name}'",
+                            "OBS",
+                            severity = NotificationSeverity.WARNING,
+                        )
                     }
                 }
             }

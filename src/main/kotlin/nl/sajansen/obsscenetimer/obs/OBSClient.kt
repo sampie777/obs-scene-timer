@@ -24,6 +24,7 @@ import io.obswebsocket.community.client.message.event.scenes.CurrentProgramScene
 import io.obswebsocket.community.client.message.event.scenes.SceneListChangedEvent
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.utils.Rollbar
 import org.slf4j.LoggerFactory
@@ -302,7 +303,11 @@ object OBSClient {
         AppState.refreshOBSStatus()
 
         if (shouldNotify) {
-            Notifications.add(message, "OBS")
+            Notifications.add(
+                message,
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -349,7 +354,11 @@ object OBSClient {
             logger.error("Could not process new scene change. ${t.localizedMessage}")
             Rollbar.error(t, mapOf("event" to event), "Could not process new scene change")
             t.printStackTrace()
-            Notifications.add("Could not process new scene change: ${t.localizedMessage}", "OBS")
+            Notifications.add(
+                "Could not process new scene change: ${t.localizedMessage}",
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -444,7 +453,11 @@ object OBSClient {
 
         ObsMediaSync.stop()
         if (shouldNotify) {
-            Notifications.add("Failed to connect to OBS: $code (WebSocketCloseCode)", "OBS")
+            Notifications.add(
+                "Failed to connect to OBS: $code (WebSocketCloseCode)",
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
         }
 
         AppState.refreshOBSStatus()
@@ -468,7 +481,11 @@ object OBSClient {
         AppState.refreshOBSStatus()
 
         if (shouldNotify) {
-            Notifications.add("Disconnected from OBS", "OBS")
+            Notifications.add(
+                "Disconnected from OBS",
+                "OBS",
+                severity = NotificationSeverity.WARNING,
+            )
         }
     }
 
@@ -489,7 +506,12 @@ object OBSClient {
         AppState.refreshOBSStatus()
 
         if (wasReconnecting) {
-            Notifications.add("Connection re-established", "OBS", markAsRead = true)
+            Notifications.add(
+                "Connection re-established",
+                "OBS",
+                markAsRead = true,
+                severity = NotificationSeverity.INFO,
+            )
         }
 
         ObsSceneProcessor.loadScenes()
@@ -500,7 +522,11 @@ object OBSClient {
             logger.error("Could not get current scene from OBS. ${t.localizedMessage}")
             Rollbar.error(t, "Could not get current scene from OBS")
             t.printStackTrace()
-            Notifications.add("Could not get current scene: ${t.localizedMessage}", "OBS")
+            Notifications.add(
+                "Could not get current scene: ${t.localizedMessage}",
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 
@@ -524,13 +550,21 @@ object OBSClient {
             activeController.setCurrentProgramScene(sceneName) { response ->
                 if (!response.isSuccessful) {
                     logger.warn("Failed to switch OBS scene to '$sceneName'")
-                    Notifications.add("Could not switch OBS scene to '$sceneName'", "OBS")
+                    Notifications.add(
+                        "Could not switch OBS scene to '$sceneName'",
+                        "OBS",
+                        severity = NotificationSeverity.ERROR,
+                    )
                 }
             }
         } catch (t: Throwable) {
             logger.error("Failed to switch OBS scene to '$sceneName'. ${t.localizedMessage}")
             Rollbar.error(t, mapOf("sceneName" to sceneName), "Failed to switch OBS scene")
-            Notifications.add("Could not switch OBS scene to '$sceneName': ${t.localizedMessage}", "OBS")
+            Notifications.add(
+                "Could not switch OBS scene to '$sceneName': ${t.localizedMessage}",
+                "OBS",
+                severity = NotificationSeverity.ERROR,
+            )
         }
     }
 }

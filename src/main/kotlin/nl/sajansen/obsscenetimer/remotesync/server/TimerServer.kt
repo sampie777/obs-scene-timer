@@ -5,6 +5,7 @@ import getTimeAsClock
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
 import nl.sajansen.obsscenetimer.objects.OBSSceneTimer
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.OBSState
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
@@ -55,7 +56,11 @@ object TimerServer : Server() {
                 logger.error("Failed to initialize timer server. ${e.localizedMessage}")
                 Rollbar.error(e, mapOf("port" to port), "Failed to initialize timer server")
                 e.printStackTrace()
-                Notifications.add("Failed to initialize server: ${e.localizedMessage}", "Remote Sync")
+                Notifications.add(
+                    "Failed to initialize server: ${e.localizedMessage}",
+                    "Remote Sync",
+                    severity = NotificationSeverity.ERROR,
+                )
                 AppState.refreshRemoteSync()
             }
         } else {
@@ -69,7 +74,11 @@ object TimerServer : Server() {
             logger.error("Failed to start timer server. ${e.localizedMessage}")
             Rollbar.error(e, mapOf("port" to port), "Failed to start timer server")
             e.printStackTrace()
-            Notifications.add("Could not start server: ${e.localizedMessage}", "Remote Sync")
+            Notifications.add(
+                "Could not start server: ${e.localizedMessage}",
+                "Remote Sync",
+                severity = NotificationSeverity.ERROR,
+            )
             AppState.refreshRemoteSync()
             return
         }
@@ -85,11 +94,19 @@ object TimerServer : Server() {
             stop()
         } catch (e: Exception) {
             e.printStackTrace()
-            Notifications.add("Could not stop server: ${e.localizedMessage}", "Remote Sync")
+            Notifications.add(
+                "Could not stop server: ${e.localizedMessage}",
+                "Remote Sync",
+                severity = NotificationSeverity.ERROR,
+            )
         }
 
         logger.info("Timer server stopped")
-        Notifications.add("Remote sync server stopped", "Remote Sync")
+        Notifications.add(
+            "Remote sync server stopped",
+            "Remote Sync",
+            severity = NotificationSeverity.INFO,
+        )
         AppState.refreshRemoteSync()
     }
 

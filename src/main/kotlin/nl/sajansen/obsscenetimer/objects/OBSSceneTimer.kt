@@ -3,11 +3,12 @@ package nl.sajansen.obsscenetimer.objects
 import getTimeAsClock
 import nl.sajansen.obsscenetimer.AppState
 import nl.sajansen.obsscenetimer.config.Config
+import nl.sajansen.obsscenetimer.objects.notifications.NotificationSeverity
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.obs.ObsSceneProcessor
 import nl.sajansen.obsscenetimer.remotesync.objects.TimerMessage
 import org.slf4j.LoggerFactory
-import java.util.TimerTask
+import java.util.*
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -54,7 +55,11 @@ object OBSSceneTimer {
         logger.info("Resetting timer")
         if (Config.remoteSyncClientEnabled) {
             logger.warn("Can't reset Scene Timer because Client mode is enabled")
-            Notifications.add("Can't restart Timer while in client mode", "Timer")
+            Notifications.add(
+                "Can't restart Timer while in client mode",
+                "Timer",
+                severity = NotificationSeverity.WARNING,
+            )
             return
         }
 

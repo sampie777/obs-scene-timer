@@ -223,6 +223,11 @@ object ObsMediaSync {
             if (activeInputName == oldInputName) {
                 activeInputName = newInputName
             }
+            if (trackedSceneName.isEmpty() && OBSState.currentScene.name.isNotBlank() &&
+                OBSState.currentScene.sources.any { it.name == newInputName }
+            ) {
+                trackedSceneName = OBSState.currentScene.name
+            }
         }
 
         if (Config.liveMediaSyncEnabled && OBSState.currentScene.sources.any { it.name == newInputName }) {
