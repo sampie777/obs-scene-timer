@@ -174,7 +174,7 @@ object AppState {
         }
         _scenesState.update { current ->
             current.copy(
-                scenes = OBSState.scenes.toList(),
+                scenes = OBSState.scenesSnapshot(),
                 currentSceneName = currentSceneName,
                 remoteSyncClientMode = Config.remoteSyncClientEnabled,
                 autoCalculateBySources = Config.autoCalculateSceneLimitsBySources,
@@ -193,7 +193,7 @@ object AppState {
     fun refreshScenes() {
         _scenesState.update { current ->
             current.copy(
-                scenes = OBSState.scenes.toList(),
+                scenes = OBSState.scenesSnapshot(),
                 currentSceneName = OBSState.currentScene.name,
                 remoteSyncClientMode = Config.remoteSyncClientEnabled,
                 autoCalculateBySources = Config.autoCalculateSceneLimitsBySources,

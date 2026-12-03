@@ -17,11 +17,13 @@ import nl.sajansen.obsscenetimer.utils.Rollbar
 import nl.sajansen.obsscenetimer.utils.getVideoLengthOrZeroForFile
 import org.slf4j.LoggerFactory
 import java.net.ConnectException
+import java.util.concurrent.atomic.AtomicInteger
 
 object ObsSceneProcessor {
     private var logger = LoggerFactory.getLogger(ObsSceneProcessor::class.java.name)
 
     private val videoSources = listOf("ffmpeg_source", "vlc_source")
+    private val sceneListUpdateLock = Any()
 
     fun isVideoSourceKind(kind: String?): Boolean = kind != null && videoSources.contains(kind)
 
@@ -52,7 +54,7 @@ object ObsSceneProcessor {
     fun processNewScene(sceneName: String) {
         logger.info("New scene: $sceneName")
 
-        val newScene: TScene = OBSState.scenes.find { it.name == sceneName } ?: run {
+        val newScene: TScene = OBSState.scenesSnapshot().find { it.name == sceneName } ?: run {
             logger.warn("New scene is not found in scene list. Creating new scene for it.")
             TScene(sceneName)
         }
@@ -78,28 +80,35 @@ object ObsSceneProcessor {
         if (Config.remoteSyncClientEnabled) return
         if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED) return
 
+        val scenes = OBSState.scenesSnapshot()
         val currentScene = OBSState.currentScene
-        val activeScene = OBSState.scenes.find { it.name == currentScene.name } ?: currentScene
+        val activeScene = scenes.find { it.name == currentScene.name } ?: currentScene
         if (!activeScene.autoAdvanceToNextScene) return
 
-        val currentIndex = OBSState.scenes.indexOfFirst { it.name == activeScene.name }
-        if (currentIndex < 0 || currentIndex + 1 >= OBSState.scenes.size) {
+        val currentIndex = scenes.indexOfFirst { it.name == activeScene.name }
+        if (currentIndex < 0 || currentIndex + 1 >= scenes.size) {
             logger.debug("No next scene available after '${activeScene.name}' for auto-advance")
             return
         }
 
-        val nextScene = OBSState.scenes[currentIndex + 1]
+        val nextScene = scenes[currentIndex + 1]
         logger.info("Countdown reached 0 for '${activeScene.name}', auto-advancing to '${nextScene.name}'")
         OBSClient.switchToScene(nextScene.name)
     }
 
     fun loadScenes() {
+        val controller = OBSClient.getController()
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || controller == null) {
+            logger.info("Skipping loadScenes because OBS is not connected")
+            return
+        }
+
         logger.info("Retrieving scenes")
         OBSState.clientActivityStatus = OBSClientStatus.LOADING_SCENES
         AppState.refreshOBSStatus()
 
         try {
-            OBSClient.getController()!!.getSceneList { response: GetSceneListResponse ->
+            controller.getSceneList { response: GetSceneListResponse ->
                 logger.info("${response.scenes.size} scenes retrieved")
 
                 try {
@@ -124,37 +133,40 @@ object ObsSceneProcessor {
     fun processOBSScenesToOBSStateScenes(scenes: List<Scene>) {
         logger.info("Set the OBS Scenes")
 
-        @Suppress("UNCHECKED_CAST")
-        val oldScenes: List<TScene> = OBSState.scenes.clone() as List<TScene>
+        val newScenes = ArrayList<TScene>(scenes.size)
+        synchronized(sceneListUpdateLock) {
+            val oldScenes: List<TScene> = OBSState.scenesSnapshot()
 
-        OBSState.scenes.clear()
-        for (scene in scenes) {
-            val tScene = TScene(scene.sceneName)
+            for (scene in scenes) {
+                val tScene = TScene(scene.sceneName)
 
-            OBSState.scenes.add(tScene)
+                newScenes.add(tScene)
 
-            // Reassign pointer from currentScene to scene in new scenes list
-            if (OBSState.currentScene.name == tScene.name) {
-                OBSState.currentScene = tScene
+                // Reassign pointer from currentScene to scene in new scenes list
+                if (OBSState.currentScene.name == tScene.name) {
+                    OBSState.currentScene = tScene
+                }
+
+                // Copy old scene properties to new scene, if available
+                oldScenes.find { it.name == tScene.name }
+                    ?.let { oldScene ->
+                        tScene.timeLimit = oldScene.timeLimit
+                        tScene.setGroupsFrom(oldScene)
+                        tScene.autoAdvanceToNextScene = oldScene.autoAdvanceToNextScene
+                    }
+                // Else (if not available), copy properties from config, if available
+                    ?: Config.sceneProperties.tScenes.find { it.name == tScene.name }
+                        ?.let { configScene ->
+                            tScene.timeLimit = configScene.timeLimit
+                            tScene.setGroups(configScene.groups)
+                            tScene.autoAdvanceToNextScene = configScene.autoAdvanceToNextScene
+                        }
             }
 
-            // Copy old scene properties to new scene, if available
-            oldScenes.find { it.name == tScene.name }
-                ?.let { oldScene ->
-                    tScene.timeLimit = oldScene.timeLimit
-                    tScene.setGroupsFrom(oldScene)
-                    tScene.autoAdvanceToNextScene = oldScene.autoAdvanceToNextScene
-                }
-            // Else (if not available), copy properties from config, if available
-                ?: Config.sceneProperties.tScenes.find { it.name == tScene.name }
-                    ?.let { configScene ->
-                        tScene.timeLimit = configScene.timeLimit
-                        tScene.setGroups(configScene.groups)
-                        tScene.autoAdvanceToNextScene = configScene.autoAdvanceToNextScene
-                    }
+            OBSState.replaceScenes(newScenes)
         }
 
-        val currentSceneLimit = OBSState.scenes.find { it.name == OBSState.currentScene.name }?.getFinalTimeLimit() ?: 0
+        val currentSceneLimit = newScenes.find { it.name == OBSState.currentScene.name }?.getFinalTimeLimit() ?: 0
         OBSSceneTimer.setMaxTimerValue(currentSceneLimit.toLong())
         AppState.refreshScenes()
 
@@ -177,7 +189,8 @@ object ObsSceneProcessor {
             return
         }
 
-        if (OBSState.scenes.isEmpty()) {
+        val scenes = OBSState.scenesSnapshot()
+        if (scenes.isEmpty()) {
             callback?.invokeWithCatch(
                 logger,
                 { "Failed to invoke callback during loadSceneItems" },
@@ -186,28 +199,33 @@ object ObsSceneProcessor {
             return
         }
 
-        OBSState.scenes.forEach { scene ->
+        val remainingScenes = AtomicInteger(scenes.size)
+        val onSceneCompleted: () -> Unit = {
+            if (remainingScenes.decrementAndGet() == 0) {
+                callback?.invokeWithCatch(
+                    logger,
+                    { "Failed to invoke callback during loadSceneItems" },
+                    { "Something went wrong after loading scene items: ${it.localizedMessage}" }
+                )
+            }
+        }
+
+        scenes.forEach { scene ->
             try {
-                loadItemsForScene(scene) { loadSourceSettingsForScene(scene = scene, callback = callback) }
+                loadItemsForScene(scene) { loadSourceSettingsForScene(scene = scene, callback = onSceneCompleted) }
             } catch (e: ConnectException) {
                 logger.error("Failed to load scene items for scene '${scene.name}'. ${e.localizedMessage}")
                 e.printStackTrace()
-                Notifications.add(
-                    "Could not load scene items for scene '${scene.name}': ${e.localizedMessage}",
-                    "OBS"
-                )
+                Notifications.add("Could not load scene items for scene '${scene.name}': ${e.localizedMessage}", "OBS")
 
-                callback?.invokeWithCatch(logger, { "Failed to invoke callback after loadItemsForScene failed" })
+                onSceneCompleted()
             } catch (t: Throwable) {
                 logger.error("Failed to load scene items for scene '${scene.name}'. ${t.localizedMessage}")
                 Rollbar.error(t, mapOf("scene" to scene), "Failed to load scene items for scene '${scene.name}'")
                 t.printStackTrace()
-                Notifications.add(
-                    "Could not load scene items for scene '${scene.name}': ${t.localizedMessage}",
-                    "OBS"
-                )
+                Notifications.add("Could not load scene items for scene '${scene.name}': ${t.localizedMessage}", "OBS")
 
-                callback?.invokeWithCatch(logger, { "Failed to invoke callback after loadItemsForScene failed" })
+                onSceneCompleted()
             }
         }
     }
@@ -216,7 +234,7 @@ object ObsSceneProcessor {
         if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || OBSClient.getController() == null) {
             return
         }
-        val scene = OBSState.scenes.find { it.name == sceneName }
+        val scene = OBSState.scenesSnapshot().find { it.name == sceneName }
             ?: if (OBSState.currentScene.name == sceneName) OBSState.currentScene else return
 
         if (!Config.autoCalculateSceneLimitsBySources &&
@@ -239,12 +257,13 @@ object ObsSceneProcessor {
     }
 
     private fun loadItemsForScene(scene: TScene, callback: (() -> Unit)? = null) {
-        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED) {
+        val controller = OBSClient.getController()
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || controller == null) {
             throw ConnectException("OBS not connected")
         }
 
         scene.sourcesAreLoading = true
-        OBSClient.getController()?.getSceneItemList(scene.name) { response: GetSceneItemListResponse ->
+        controller.getSceneItemList(scene.name) { response: GetSceneItemListResponse ->
             scene.sources.clear()
             response.sceneItems.forEach { item ->
                 if (item.sourceType == "OBS_SOURCE_TYPE_INPUT" && videoSources.contains(item.inputKind)) {
@@ -306,21 +325,29 @@ object ObsSceneProcessor {
         OBSState.clientActivityStatus = OBSClientStatus.LOADING_SCENE_SOURCES
         AppState.refreshOBSStatus()
 
-        sources.forEach { source ->
-            try {
-                loadSourceSettingsForSource(source, callback = callback)
-            } catch (e: ConnectException) {
-                logger.error("Failed to load scene item sources settings for item '${source.name}'. ${e.localizedMessage}")
-                e.printStackTrace()
-                Notifications.add(
-                    "Could not process scene item sources settings for item '${source.name}': ${e.localizedMessage}",
-                    "OBS"
-                )
-
+        val remainingSources = AtomicInteger(sources.size)
+        val onSourceCompleted: () -> Unit = {
+            if (remainingSources.decrementAndGet() == 0) {
                 callback?.invokeWithCatch(
                     logger,
-                    { "Failed to invoke callback after loadSourceSettingsForSource failed" })
+                    { "Failed to invoke callback during loadSourceSettingsForScene" },
+                    { "Something went wrong after loading scene item sources: ${it.localizedMessage}" }
+                )
+            }
+        }
+
+        sources.forEach { source ->
+            try {
+                loadSourceSettingsForSource(source, callback = onSourceCompleted)
+            } catch (e: ConnectException) {
+                source.settingsAreLoading = false
+                logger.error("Failed to load scene item sources settings for item '${source.name}'. ${e.localizedMessage}")
+                e.printStackTrace()
+                Notifications.add("Could not process scene item sources settings for item '${source.name}': ${e.localizedMessage}", "OBS")
+
+                onSourceCompleted()
             } catch (t: Throwable) {
+                source.settingsAreLoading = false
                 logger.error("Failed to load scene item sources settings for item '${source.name}'. ${t.localizedMessage}")
                 Rollbar.error(
                     t,
@@ -328,14 +355,9 @@ object ObsSceneProcessor {
                     "Failed to load scene item sources settings for item '${source.name}'"
                 )
                 t.printStackTrace()
-                Notifications.add(
-                    "Could not process scene item sources settings for item '${source.name}': ${t.localizedMessage}",
-                    "OBS"
-                )
+                Notifications.add("Could not process scene item sources settings for item '${source.name}': ${t.localizedMessage}", "OBS")
 
-                callback?.invokeWithCatch(
-                    logger,
-                    { "Failed to invoke callback after loadSourceSettingsForSource failed" })
+                onSourceCompleted()
             }
         }
         return true
@@ -345,7 +367,8 @@ object ObsSceneProcessor {
         source.settingsAreLoading = true
 
         // First check our scenes for matching sources
-        val existingSource = OBSState.scenes.flatMap { it.sources }
+        val scenes = OBSState.scenesSnapshot()
+        val existingSource = scenes.flatMap { it.sources }
             .find { it.settingsLoaded && it != source && it.name == source.name }
 
         if (existingSource != null) {
@@ -354,7 +377,7 @@ object ObsSceneProcessor {
             source.settingsLoaded = true
             source.settingsAreLoading = false
 
-            OBSState.scenes.filter { it.sources.contains(source) }
+            scenes.filter { it.sources.contains(source) }
                 .forEach(AppState::onSceneTimeLimitUpdated)
 
             callback?.invokeWithCatch(
@@ -364,11 +387,12 @@ object ObsSceneProcessor {
             return
         }
 
-        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED) {
+        val controller = OBSClient.getController()
+        if (OBSState.connectionStatus != OBSConnectionStatus.CONNECTED || controller == null) {
             throw ConnectException("OBS not connected")
         }
 
-        OBSClient.getController()?.getInputSettings(source.name) { response: GetInputSettingsResponse ->
+        controller.getInputSettings(source.name) { response: GetInputSettingsResponse ->
             processGetInputSettingsResponse(source, response, callback)
         }
     }
@@ -380,45 +404,48 @@ object ObsSceneProcessor {
     ) {
         logger.info("Processing received source settings for source '${source.name}'.")
 
-        val settings = response.inputSettings
-        if (settings != null) {
-            applyLoopSettingsFromInputSettings(source, response)
+        try {
+            val settings = response.inputSettings
+            if (settings != null) {
+                applyLoopSettingsFromInputSettings(source, response)
 
-            if (settings.has("local_file")) {
-                val existingDuration = if (!isAddressLocalhost(Config.obsHost)) source.file?.duration ?: 0 else 0
-                source.file = TVideoFile(name = settings["local_file"].asString, duration = existingDuration)
-            }
-            if (settings.has("playlist")) {
-                try {
-                    source.playlist = responsePlaylistToTPlaylist(settings["playlist"].asJsonArray)
-                } catch (t: Throwable) {
-                    logger.warn("Could not process 'playlist' property '${settings["playlist"]}' for source '${source.name}'")
-                    t.printStackTrace()
-                    Notifications.add("Could not process playlist for source '${source.name}'", "OBS")
+                if (settings.has("local_file")) {
+                    val existingDuration = if (!isAddressLocalhost(Config.obsHost)) source.file?.duration ?: 0 else 0
+                    source.file = TVideoFile(name = settings["local_file"].asString, duration = existingDuration)
+                }
+                if (settings.has("playlist")) {
+                    try {
+                        source.playlist = responsePlaylistToTPlaylist(settings["playlist"].asJsonArray)
+                    } catch (t: Throwable) {
+                        logger.warn("Could not process 'playlist' property '${settings["playlist"]}' for source '${source.name}'")
+                        t.printStackTrace()
+                        Notifications.add("Could not process playlist for source '${source.name}'", "OBS")
+                    }
                 }
             }
-        }
 
-        callback?.invokeWithCatch(
-            logger,
-            { "Failed to invoke callback after loading source settings for source '${source.name}'" },
-            { "Something went wrong while loading scene items source settings: ${it.localizedMessage}" })
+            if (isAddressLocalhost(Config.obsHost)) {
+                getSourceVideoLength(source)
+            } else {
+                logger.info("Skipping local FFmpeg duration scan for remote OBS source '${source.name}'")
+            }
 
-        if (isAddressLocalhost(Config.obsHost)) {
-            getSourceVideoLength(source)
-        } else {
-            logger.info("Skipping local FFmpeg duration scan for remote OBS source '${source.name}'")
-        }
+            source.settingsLoaded = true
+            source.settingsAreLoading = false
 
-        source.settingsLoaded = true
-        source.settingsAreLoading = false
+            OBSState.scenesSnapshot().filter { it.sources.contains(source) }
+                .forEach(AppState::onSceneTimeLimitUpdated)
 
-        OBSState.scenes.filter { it.sources.contains(source) }
-            .forEach(AppState::onSceneTimeLimitUpdated)
-
-        if (Config.liveMediaSyncEnabled && OBSState.currentScene.sources.contains(source)) {
-            ObsMediaSync.queryMediaStatus(source.name, OBSState.currentScene.name)
-            AppState.refreshTimer()
+            if (Config.liveMediaSyncEnabled && OBSState.currentScene.sources.contains(source)) {
+                ObsMediaSync.queryMediaStatus(source.name, OBSState.currentScene.name)
+                AppState.refreshTimer()
+            }
+        } finally {
+            source.settingsAreLoading = false
+            callback?.invokeWithCatch(
+                logger,
+                { "Failed to invoke callback after loading source settings for source '${source.name}'" },
+                { "Something went wrong while loading scene items source settings: ${it.localizedMessage}" })
         }
     }
 

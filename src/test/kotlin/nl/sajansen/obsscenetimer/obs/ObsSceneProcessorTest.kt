@@ -11,6 +11,11 @@ import nl.sajansen.obsscenetimer.objects.*
 import nl.sajansen.obsscenetimer.objects.notifications.Notifications
 import nl.sajansen.obsscenetimer.resetConfig
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.test.*
 
 class ObsSceneProcessorTest {
@@ -370,5 +375,128 @@ class ObsSceneProcessorTest {
         Config.remoteSyncClientEnabled = true
         ObsSceneProcessor.autoAdvanceToNextSceneIfEnabled()
         assertTrue(switchedTo.isEmpty())
+    }
+
+    @Test
+    fun testLoadScenesWhenDisconnectedDoesNotThrowOrNotifyError() {
+        OBSState.connectionStatus = OBSConnectionStatus.DISCONNECTED
+        OBSState.clientActivityStatus = null
+
+        ObsSceneProcessor.loadScenes()
+
+        assertEquals(0, Notifications.list.size)
+        assertNull(OBSState.clientActivityStatus)
+    }
+
+    @Test
+    fun testProcessGetInputSettingsResponseInvokesCallbackAfterVideoLengthAndFlags() {
+        val filename =
+            File(javaClass.classLoader.getResource("nl/sajansen/obsscenetimer/video2seconds.mkv")!!.file).absolutePath
+        val source = TSource(name = "Media source 1", kind = "ffmpeg_source")
+        val response = GetInputSettingsResponseMock(
+            inputKind = "ffmpeg_source",
+            inputSettings = JsonObject().also { it.addProperty("local_file", filename) }
+        )
+
+        var callbackInvoked = false
+        var durationInCallback: Int? = null
+        var settingsLoadedInCallback = false
+        var settingsAreLoadingInCallback = true
+
+        ObsSceneProcessor.processGetInputSettingsResponse(source, response) {
+            callbackInvoked = true
+            durationInCallback = source.file?.duration
+            settingsLoadedInCallback = source.settingsLoaded
+            settingsAreLoadingInCallback = source.settingsAreLoading
+        }
+
+        assertTrue(callbackInvoked)
+        assertEquals(2, durationInCallback)
+        assertTrue(settingsLoadedInCallback)
+        assertFalse(settingsAreLoadingInCallback)
+    }
+
+    @Test
+    fun testLoadSourceSettingsForSceneInvokesCallbackOnceAfterAllSourcesComplete() {
+        val loadedSource1 = TSource(
+            name = "Source 1",
+            kind = "ffmpeg_source",
+            file = TVideoFile(name = "a.mp4", duration = 10),
+            settingsLoaded = true
+        )
+        val loadedSource2 = TSource(
+            name = "Source 2",
+            kind = "ffmpeg_source",
+            file = TVideoFile(name = "b.mp4", duration = 20),
+            settingsLoaded = true
+        )
+        val existingScene = TScene("Existing Scene").apply {
+            sources.addAll(listOf(loadedSource1, loadedSource2))
+        }
+
+        val targetSource1 = TSource(name = "Source 1", kind = "ffmpeg_source")
+        val targetSource2 = TSource(name = "Source 2", kind = "ffmpeg_source")
+        val targetScene = TScene("Target Scene").apply {
+            sources.addAll(listOf(targetSource1, targetSource2))
+        }
+        OBSState.scenes.addAll(listOf(existingScene, targetScene))
+
+        val callbackCount = AtomicInteger(0)
+        val bothLoadedInCallback = AtomicBoolean(false)
+
+        ObsSceneProcessor.loadSourceSettingsForScene(targetScene) {
+            callbackCount.incrementAndGet()
+            bothLoadedInCallback.set(targetSource1.settingsLoaded && targetSource2.settingsLoaded)
+        }
+
+        assertEquals(1, callbackCount.get())
+        assertTrue(bothLoadedInCallback.get())
+    }
+
+    @Test
+    fun testProcessOBSScenesConcurrentReadsDoNotThrowOrObservePartialList() {
+        Config.autoCalculateSceneLimitsBySources = false
+        val sceneCount = 20
+        val obsScenes = (0 until sceneCount).map { SceneMock("Scene $it") }
+        ObsSceneProcessor.processOBSScenesToOBSStateScenes(obsScenes)
+
+        val startLatch = CountDownLatch(1)
+        val done = AtomicBoolean(false)
+        val errors = ConcurrentLinkedQueue<Throwable>()
+
+        val writer = thread(start = true) {
+            startLatch.await()
+            try {
+                repeat(250) {
+                    ObsSceneProcessor.processOBSScenesToOBSStateScenes(obsScenes)
+                }
+            } catch (t: Throwable) {
+                errors.add(t)
+            } finally {
+                done.set(true)
+            }
+        }
+
+        val reader = thread(start = true) {
+            startLatch.await()
+            try {
+                while (!done.get()) {
+                    val snapshot = OBSState.scenes.toList()
+                    if (snapshot.size != sceneCount) {
+                        errors.add(AssertionError("Observed partial scene list size ${snapshot.size} instead of $sceneCount"))
+                        break
+                    }
+                    AppState.refreshScenes()
+                }
+            } catch (t: Throwable) {
+                errors.add(t)
+            }
+        }
+
+        startLatch.countDown()
+        writer.join(10_000)
+        reader.join(10_000)
+
+        assertTrue(errors.isEmpty(), "Concurrent errors/partial reads observed: ${errors.joinToString { "${it::class.simpleName}: ${it.message}" }}")
     }
 }
